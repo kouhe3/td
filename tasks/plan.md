@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=79 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=80 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -179,6 +179,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T129 | 并行 slot 2（N1 续）：`td::UserPrivacySetting` 纯枚举映射面——四张 14 行映射、td_api 往返、wire / input 两套 id、nullptr 的 400 文案，两条 abort 对 | F304, F305, F307 | done（`user_privacy_setting_diff.py`：5 case + 2 check / 52 行语料 / 86 行输出、`PASS cases=5 checks=2 lines=86`，0.5 s，`corpus md5=923c2391`；34 条手算 cell，含 3 条结构断言（表形 14×3 / 每表唯一 / 同行 wire≠input）。td_api 往返 14/14 恒等；wire 与 input 是两套 id；nullptr 是 `400` + 原文。RED：对调前两条 td_api id → `td line 1` 红，且 `wireid` 跟着错（证明 `td` 行是两段映射的组合）） |
 | T130 | 并行 slot 1（round 79）：`misc.cpp` 的 `get_emoji_fingerprint` / `get_emoji_fingerprints`——333 项 emoji 表的掩码与取模、32 字节大端四元组 | F309, F310, F313 | done（`emoji_fingerprint_diff.py`：4 case / 361 行语料 / 738 行输出、`PASS cases=4 checks=0 lines=738`，0.16 s，`corpus md5=c80b28cc`；361 条 cell，其中 **333 行由 Python 独立解码 `misc.cpp` 的 `u8""` 转义反算**。预测全中：表长 333、`333→0`、`666→0`、`1000→1`、符号位掩码、`0xFFFF…` 落 79。RED：去掉掩码 → `signbit line 2`（index 0 vs 160）。`get_emoji_fingerprint` 单数在 `misc.h` 无声明，探针手工重声明后链 `libtdcore.a`） |
 | T131 | 并行 slot 2（round 79）：`misc.cpp` 剩下的七个小纯函数（currency / language code / color / premium 双向 / auth codes / is_empty） | F311, F312, F314 | done（`misc_remainder_diff.py`：7 case / 138 行语料 / 262 行输出、`PASS cases=7 checks=0 lines=262`，0.20 s，`corpus md5=488aee49`；46 条手算 cell。判据事实：`MAX_AMOUNT` 是 12 个 9；`prem 0 → 7` 而 `premd 0 → 1`；`12345-67890` → **0 条**（10 位数字）；`is_empty_string` 对 `\0`/ZWSP/RTLO/BOM 都为空、截断 UTF-8 非空。RED：越界返回 0 → `premium_months line 1`） |
+| T132 | 并行 slot 1（round 80）：把 `Hints` 抽成共享文件 `rust/src/telegram_hints.rs`（hints lane 回归逐字不变），再判 `misc.cpp::search_strings_by_prefix` 的三条透出语义（限流前 total、`limit<0` 空表满 total、空 query 两态） | F316, F317 | planned（round 80） |
+| T133 | 并行 slot 2（round 80）：`StickerType` 纯枚举映射面（四函数、`is_custom_emoji` 优先、nullptr→Regular、三条 abort 对） | F318, F319 | planned（round 80） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -340,3 +342,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T130, T131, 台账, 门禁 | 预注册 round 79 的两条并行 lane（同属 `td/telegram/misc.cpp`，函数不重叠）：F309（`get_emoji_fingerprint`：表长 333、掩掉 bit63、回绕）+ F310（判据形态：333 行全扫 + Python 独立解码 `u8""` 转义反算整表）、F311（七个小组：currency 端点 / language code / color / premium 双向含越界返回 7 / auth codes 的连字符与多跳一位 / is_empty）+ F312（六组 narration + 手算 cell；`search_strings_by_prefix` 因是 `Hints` 薄包装缓做）。plan gate 行 `round` 78 → 79。 |
 | 2026-11-29 | F309–F314 | T130, T131, 门禁, coverage-domain, 落点表 | round 79 两条 lane 落地：`emoji_fingerprint`（`PASS cases=4 checks=0 lines=738`，333 行表由 Python 独立解码源码转义反算）与 `misc_remainder`（`PASS cases=7 checks=0 lines=262`，46 条手算 cell）。两条都无 abort 对（函数里没有 CHECK/UNREACHABLE），`verify.py` 一行未改，门禁 77 → 79；coverage 新增「杂项纯函数面（`td/telegram/misc.cpp`）」一节。 |
 | 2026-11-29 | F315 | 全部 lane, 冻结树 | round 79 的 79 项快照入库：`docs/gate-d6ad95632.json`（commit `d6ad95632`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、142 s）；冻结树补 round 79 与快照行，门禁行从「77 项 / 68 条 lane」改成「79 项 / 70 条 lane」。 |
+| 2026-11-29 | —（预注册，无实现） | T132, T133, 台账, 门禁 | 预注册 round 80：slot 1 先做**前置重构**（`Hints` 搬到 `rust/src/telegram_hints.rs`，与 `emoji.rs` 同形的共享文件），再做 `search_strings_by_prefix` lane——F316（三条透出语义：`total_count` 是限流前、`limit<0` 空表+满 total、空 query 两态、空名字项不匹配任何非空 query）+ F317（判据形态 + 重构回归判据：`hints_diff.py` 的 PASS 行逐字不变）；slot 2 `StickerType`（F318/F319，`is_custom_emoji` 先判、nullptr→Regular、三条 abort 对）。plan gate 行 `round` 79 → 80。 |
