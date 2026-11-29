@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=93 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=94 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -403,3 +403,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T158, T159, 台账, 门禁 | 预注册 round 93：slot 1 给 `get_text_entities` 加密度（F398：TLD/host、`tg://` 六形态、cashtag 近失、**两个触发字符紧贴**、电话形状与时间戳边界；手抛 39 条探针里抓到一条真实分歧 `$USD$EUR`）；slot 2 新建 `forum_topic_icon` lane（F399：`& 0xFFFFFF` 掩码 + 幂等编辑的返回值 + 两种打印形态）。plan gate 行 `round` 92 → 93。 |
 | 2026-11-29 | F398–F401 | T158, T159, 门禁, coverage-domain, 落点表 | round 93：slot 1 再扩 `get_text_entities` 语料（TLD/host、六个 `tg://`、cashtag 近失、两个触发字符紧贴、电话形状、时间戳边界），手抛探针抓到一条真实分歧 `$USD$EUR`——`match_cashtags` 的尾部前瞻同时排除 `$`，Rust 漏了（F400 一行修掉）；修完后 `PASS cases=150 plain=35+0 mixed=77+40 boundary=38+21`、`--fuzz` 6000 case `mismatches=0`，三条阳性对照全红。slot 2 新建 `forum_topic_icon`（`PASS cases=3 checks=0 lines=40`，8 条 cell，三条阳性对照全红）。门禁 99 → 100。 |
 | 2026-11-29 | F401 | 全部 lane, 冻结树 | round 93 的 100 项快照入库：`docs/gate-5e1b49e4f.json`（commit `5e1b49e4f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、312 s）；冻结树补 round 93 与快照行，门禁行改「100 项 / 91 条 lane」、任务表范围改 T1–T159。 |
+| 2026-11-29 | —（预注册，无实现） | T160, T161, 台账, 门禁 | 预注册 round 94：slot 1 给 `get_text_entities` 加 `pairs` 与 `chars` 两个入口（F402：两两组合 × 四种分隔符，含裸 `$`/`#`/`@`/`/` 与 `$$USD`；字符级随机串 1..8；第一次变异不红暴露了 `PAIR_TOKENS` 缺 `$$USD` 这个洞）；slot 2 新建 `active_story_state` lane（F403：非服务器 id 一律 null、live 压过 unread、非 live 的 `==` 只比「有没有未读」）。plan gate 行 `round` 93 → 94。 |

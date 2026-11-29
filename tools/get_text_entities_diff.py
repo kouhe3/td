@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fuzz_corpus
 import tdjson_diff as instrument
 
-ENTRY_POINTS = ("plain", "mixed", "boundary")
+ENTRY_POINTS = ("plain", "mixed", "boundary", "pairs", "chars")
 
 NEUTRAL = ["a", "ab", "abc", "abc def", "\U0001F600", "\u4f60", "x-y", ".", " ", "  ", "\n"]
 
@@ -133,6 +133,34 @@ def _ton(rng):
     return fuzz_corpus.pick(rng, TONS)
 
 
+PAIR_TOKENS = [
+    "$",
+    "#",
+    "@",
+    "/",
+    "$$USD",
+    "##tag",
+    "$USD",
+    "$a",
+    "$1INCH",
+    "@abcd",
+    "@a",
+    "#tag",
+    "#a",
+    "/cmd",
+    "/a",
+    "https://e.com",
+    "www.e.com",
+    "a@b.com",
+    "01:23",
+    "4111111111111111",
+    "x",
+    ".",
+]
+PAIR_SEPARATORS = ["", " ", "\n", "-"]
+CHAR_ALPHABET = list("$#@/:. -_0123456789") + list("abcABCZ") + ["1INCH", "e.com", "www.", "https://", "tg://"]
+
+
 RECOGNISERS = [
     _mention,
     _hashtag,
@@ -186,6 +214,20 @@ def _boundary(rng) -> str:
     return stressor + trigger + stressor
 
 
+def _pairs(rng) -> str:
+    """Two triggers in either order, glued or separated — the trailing-rule class."""
+    return (
+        fuzz_corpus.pick(rng, PAIR_TOKENS)
+        + fuzz_corpus.pick(rng, PAIR_SEPARATORS)
+        + fuzz_corpus.pick(rng, PAIR_TOKENS)
+    )
+
+
+def _chars(rng) -> str:
+    """Character-level noise over the trigger alphabet."""
+    return "".join(fuzz_corpus.pick(rng, CHAR_ALPHABET) for _ in range(fuzz_corpus.between(rng, 1, 8)))
+
+
 def build_corpus(seed: int, rows: int):
     import random
 
@@ -193,12 +235,16 @@ def build_corpus(seed: int, rows: int):
     corpus = []
     for _ in range(rows):
         roll = rng.random()
-        if roll < 0.30:
+        if roll < 0.20:
             corpus.append(("plain", _plain(rng)))
-        elif roll < 0.75:
+        elif roll < 0.60:
             corpus.append(("mixed", _mixed(rng)))
-        else:
+        elif roll < 0.75:
             corpus.append(("boundary", _boundary(rng)))
+        elif roll < 0.90:
+            corpus.append(("pairs", _pairs(rng)))
+        else:
+            corpus.append(("chars", _chars(rng)))
     return corpus
 
 
