@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=95 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=96 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -409,3 +409,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T162, T163, 台账, 门禁 | 预注册 round 95：slot 1 给 `get_text_entities` 加第六个入口 `triples`（三段 token + 随机分隔符），并补 `$USD@ab` 与 `23:60`/`1:60:00` 两类此前生成不出的近失（F405：第一版语料里对应两条变异都不红，说明是语料洞而不是等价）；slot 2 新建 `web_app_open_parameters` lane（F406：nullptr 默认、`FullSize` 两个 flag 都不置、`clean_input_string` 的字节类处置）。plan gate 行 `round` 94 → 95。 |
 | 2026-11-29 | F405–F407 | T162, T163, 门禁, coverage-domain, 落点表 | round 95：slot 1 给 `get_text_entities` 加 `triples` 入口，并补 `$USD@ab` 与 `23:60`/`1:60:00` 两个近失（第一版语料里对应两条变异都不红，补上后转红），`--fuzz` 6000 case `mismatches=0`。slot 2 新建 `web_app_open_parameters`（`PASS cases=3 checks=0 lines=82`，9 条 cell，三条阳性对照全红）。门禁 101 → 102。 |
 | 2026-11-29 | F407 | 全部 lane, 冻结树 | round 95 的 102 项快照入库：`docs/gate-3f351ea01.json`（commit `3f351ea01`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、273 s）；冻结树补 round 95 与快照行，门禁行改「102 项 / 93 条 lane」、任务表范围改 T1–T163。 |
+| 2026-11-29 | —（预注册，无实现） | T164, T165, 台账, 门禁 | 预注册 round 96：slot 1 关两处缺口——`web_app_open_parameters` 的 35000 截断（手探已定：≤34996 原样、≥34997 截到 34996）与 `get_text_entities` 的七条剩余近失（F408）；slot 2 新建 `disallowed_gifts_settings` lane（F409：`acceptedGiftTypes` 构造器逐位取反、`from_channels`/`premium` 在对象侧与打印侧顺序相反、默认 = 全允许 = `input=null`）。plan gate 行 `round` 95 → 96。 |

@@ -26,9 +26,10 @@ Criteria:
   (d) no abort pairs: no `CHECK`/`UNREACHABLE` is reachable (the mode switch's
       `UNREACHABLE` needs a class id outside the three).
 
-Not covered (return conditions in F406): the 35000-byte truncation path (it needs
-a 70 KB hex token per case), and `get_input_theme_parameters`, which goes through
-`ThemeManager`.
+Not covered (return conditions in F406): the truncation's **multi-byte straddle** —
+when the cut falls inside a 2..4-byte character the C++ side pops the whole
+character and then runs `replace_offending_characters`, which this lane does not
+transcribe; and `get_input_theme_parameters`, which goes through `ThemeManager`.
 """
 
 from __future__ import annotations
@@ -69,9 +70,12 @@ NAMES = [
     "7f00",
 ]
 
+TRUNCATION_LENGTHS = [34994, 34995, 34996, 34997, 34998, 35010]
+
 CASES = [
     ("modes", [f"params {mode} {name}" for mode in MODES for name in NAMES[:4] + ["ff", "0a0d09"]]),
     ("names", [f"params - {name}" for name in NAMES]),
+    ("truncation", [f"params - {'61' * length}" for length in TRUNCATION_LENGTHS]),
     ("nulls", ["null"]),
 ]
 
@@ -85,6 +89,7 @@ SELFTEST_CELLS = [
     ("names", 4, "params mode=plain compact=0 full=0 name=-"),
     ("names", 7, "params mode=plain compact=0 full=0 name=0a20"),
     ("names", 9, "params mode=plain compact=0 full=0 name=20"),
+    ("truncation", 2, "params mode=plain compact=0 full=0 name=" + "61" * 34996),
     ("nulls", 0, "null mode=plain compact=0 full=0 name=-"),
 ]
 

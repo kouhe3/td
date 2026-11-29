@@ -70,10 +70,7 @@ fn clean_input_string(bytes: &[u8]) -> Option<Vec<u8>> {
         }
         pos += 1;
         if result.len() >= LENGTH_LIMIT - 3 && is_utf8_first_code_unit(*result.last().unwrap()) {
-            while result.len() < LENGTH_LIMIT && pos < bytes.len() && !is_utf8_first_code_unit(bytes[pos]) {
-                result.push(bytes[pos]);
-                pos += 1;
-            }
+            result.pop();
             break;
         }
     }
