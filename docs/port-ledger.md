@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 435（3.8%） |
+| 已判（上界） | 440（3.8%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9306（4.2%） |
+| 已判定义行数（上界） | 9350（4.2%） |
 
 ## 已判过的文件
 
@@ -33,7 +33,7 @@
 | `td/telegram/SynchronousRequests.cpp` | 31 | 0 | 0.0% |
 | `tdutils/td/utils/port/path.cpp` | 30 | 11 | 36.7% |
 | `td/telegram/OptionManager.cpp` | 27 | 1 | 3.7% |
-| `tdutils/td/utils/JsonBuilder.cpp` | 23 | 2 | 8.7% |
+| `tdutils/td/utils/JsonBuilder.cpp` | 23 | 3 | 13.0% |
 | `tddb/td/db/binlog/Binlog.cpp` | 22 | 15 | 68.2% |
 | `td/telegram/CountryInfoManager.cpp` | 20 | 3 | 15.0% |
 | `td/telegram/misc.cpp` | 20 | 19 | 95.0% |
@@ -45,7 +45,7 @@
 | `tdutils/td/utils/base64.cpp` | 15 | 12 | 80.0% |
 | `td/mtproto/Handshake.cpp` | 13 | 5 | 38.5% |
 | `td/mtproto/Transport.cpp` | 13 | 2 | 15.4% |
-| `td/telegram/JsonValue.cpp` | 13 | 7 | 53.8% |
+| `td/telegram/JsonValue.cpp` | 13 | 11 | 84.6% |
 | `td/telegram/NotificationSound.cpp` | 13 | 13 | 100.0% |
 | `td/telegram/Usernames.cpp` | 13 | 13 | 100.0% |
 | `tdutils/td/utils/Hints.cpp` | 13 | 11 | 84.6% |
