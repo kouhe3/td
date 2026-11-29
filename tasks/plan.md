@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=96 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=97 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -412,3 +412,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T164, T165, 台账, 门禁 | 预注册 round 96：slot 1 关两处缺口——`web_app_open_parameters` 的 35000 截断（手探已定：≤34996 原样、≥34997 截到 34996）与 `get_text_entities` 的七条剩余近失（F408）；slot 2 新建 `disallowed_gifts_settings` lane（F409：`acceptedGiftTypes` 构造器逐位取反、`from_channels`/`premium` 在对象侧与打印侧顺序相反、默认 = 全允许 = `input=null`）。plan gate 行 `round` 95 → 96。 |
 | 2026-11-29 | F408–F411 | T164, T165, 门禁, coverage-domain, 落点表 | round 96：slot 1 关两处缺口——`web_app_open_parameters` 的 35000 截断（≤34996 原样、≥34997 截到 34996；lane 耗时 0.17 s → 4.86 s）与 `get_text_entities` 的七条剩余近失；slot 2 新建 `disallowed_gifts_settings`（`PASS cases=4 checks=0 lines=96`，8 条 cell，三条阳性对照全红），新增 F410 记「对象序与打印序里 from_channels/premium 相反」。门禁 102 → 103。 |
 | 2026-11-29 | F411 | 全部 lane, 冻结树 | round 96 的 103 项快照入库：`docs/gate-f6dfd4b76.json`（commit `f6dfd4b76`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、240 s）；冻结树补 round 96 与快照行，门禁行改「103 项 / 94 条 lane」、任务表范围改 T1–T165。 |
+| 2026-11-29 | —（预注册，无实现） | T166, T167, 台账, 门禁 | 预注册 round 97：新建 `tools/port_ledger.py`——把 TDLib 的 C++ 函数定义抽成表，标出哪些已被 lane 判过（F412：口径写死、已判是上界、块头关键字黑名单）；查询端 `where`/`unjudged`/`stats` 与门禁项 `check`（F413：只提交 markdown 快照，漂移即红）。这一轮不加语料面，只加一张地图——下一轮的面由 `unjudged --pure` 排序决定。plan gate 行 `round` 96 → 97。 |

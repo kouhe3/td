@@ -70,6 +70,7 @@ TAIL_GATES = [
     ("country_table", [PYTHON, "tools/gen_country_table.py", "--check"]),
     ("ton_address", [PYTHON, "tools/gen_ton_address.py", "--check"]),
     ("api_functions", [PYTHON, "tools/gen_api_functions.py", "--check"]),
+    ("port_ledger", [PYTHON, "tools/port_ledger.py", "check"]),
 ]
 
 
