@@ -36,6 +36,13 @@ uv run python tools/reaction_type_diff.py --selftest    # 10 case + 3 check / 88
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
 
+round 78 新增：
+
+```bash
+uv run python tools/sticker_format_diff.py --selftest         # 6 case + 9 check / 66 行语料 / 120 行输出，1.7 s
+uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check / 52 行语料 / 86 行输出，0.5 s
+```
+
 ## 3. 判据
 
 | lane | 判据形态 | 规模（实测） | fact |
@@ -53,6 +60,8 @@ uv run python tools/reaction_type_diff.py --selftest    # 10 case + 3 check / 88
 | `dialog_photo`（照片面，只判不碰 `FileManager` 的 11 个函数） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：这半没有 CHECK 路径） | 9 case / 88 行 | F270–F273 |
 | `formatted_date`（日期格式化：两条解析路径 + 三条映射出口） | narration 逐行 + FLOOR + 22 条手算 cell，**无 abort 对**（唯一的 `UNREACHABLE` 不可达） | 7 case / 101 行语料 / 188 行输出 | F282–F285 |
 | `reaction_type`（反应类型：四种编码 + 两条解码 + 三条出口 + 两个 hash，含 emoji 分支） | narration 逐行 + FLOOR + **一组 abort 对**（`#zz` / `#abc` 各撞一条 CHECK，正常 custom 为对照）+ 17 条手算 cell + **8 条 `hashlib` 反算 cell**（`emoji_hash` 的八行用 `md5` 前 8 字节大端与 `get_vector_hash` 递推独立重算） | 10 case + 3 check / 88 行语料 / 156 行输出 | F287–F290、F298–F300 |
+| `sticker_format`（枚举映射：`StickerFormat` 九函数） | narration 逐行 + FLOOR + 九条 abort 对 + 手算 cell | 6 case + 9 check / 66 行语料 / 120 行输出 | F302–F303、F306 |
+| `user_privacy_setting`（枚举映射：四张 14 行映射 + nullptr 的 400） | narration 逐行 + FLOOR + 两条 abort 对 + 34 条手算 cell（含结构断言） | 5 case + 2 check / 52 行语料 / 86 行输出 | F304–F305、F307 |
 
 判据句（每条都是验收）：
 
@@ -118,10 +127,13 @@ uv run python tools/reaction_type_diff.py --selftest    # 10 case + 3 check / 88
 | 吃 `Td` 的 topic 方法（topic type object / input peer / input user） | 需要 `Td` 与 user/dialog manager | 造 `Td` 的 seam，或按 ABI 面 indirect 判 |
 | `SavedMessagesTopicId(DialogId, MessageForwardInfo*, DialogId)` | 需要转发信息对象 | 与 topic type object 一起做 |
 | `DialogPhoto` 的 8 个 `FileManager*` 函数（`get_profile_photo` / `get_dialog_photo` / `as_dialog_photo` / `as_profile_photo` / `is_same_dialog_photo` / 三个 `*_object`） | **blocked**：`FileManager` 是 `final : public Actor` 挡派生；构造器在 `FileManager.cpp:1312` 走 `G()->use_file_database()`，无 `Td` 即 `LOG_CHECK` abort（实测 stderr `[Global.h:916][&context != nullptr && context->get_id() == Global::ID]`），内部 `Context` 虚接口无法单独使用 | 上游去掉构造器里的 `G()` 依赖，或提供可注入的 `FileManager` 接口；探针里的 `static_assert(std::is_final_v<td::FileManager>)` 会在去掉 `final` 时让重编失败 |
+| `UserPrivacySetting` 的 `Type::Size` 两条 `UNREACHABLE`（`get_user_privacy_setting_object` / `get_input_privacy_key` 的 `default:`） | `type_` 私有且无默认构造，公开 API 造不出 `Size`（F305） | 上游新增 public 构造或 `operator Type` 让 Size 可达 |
 
 ## 5. 失效条件
 
 任一变化都要重编探针 + 重跑 lane + 重新落快照：
+- `td/telegram/StickerFormat.{h,cpp}`（四个枚举值、mime / 扩展名字面量、`get_max_sticker_file_size` 的三行常量、打印串）或 `PhotoFormat` / `StickerType` 的枚举序；
+- `td/telegram/UserPrivacySetting.{h,cpp}`（`Type` 枚举序、四张映射表任一行、`get_user_privacy_setting` 的错误文案）或 `td_api.tl` / `telegram_api.tl` 里 `userPrivacySetting*` / `privacyKey*` / `inputPrivacyKey*` 的定义行；
 
 - **基座漂移**：判定基座不是 `1b9efe84d`（或 oracle md5 变）⇒ 本文件整体作废，按新 hash 另起一份；
 - `td/telegram/Usernames.{h,cpp}`（构造分类、六个改值操作、`check_validness`、打印格式任一处）；
