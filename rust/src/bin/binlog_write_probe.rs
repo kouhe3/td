@@ -82,7 +82,25 @@
 //! (`bulk n=… first=… datalen=… nextid=…`), so a few-hundred-event corpus stays
 //! a few hundred script lines.
 //!
-//! Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>
+//! Migration -- `--key <spec>` / `--old-key <spec>`, where `spec` is `empty` |
+//! `raw` (= `DbKey::raw_key("cucumber")`, the historical `--key raw`) |
+//! `raw:<hex>`. The pair is `Binlog::init`'s `db_key`/`old_db_key`:
+//!   * a `-3` header whose `key_hash` matches the new key is *used*
+//!                   (`db_key_used_ = true`), so init writes nothing and a
+//!                   reopen with the same key leaves the file byte identical;
+//!   * a header that only matches `old_db_key` is read with the old-derived
+//!                   key but never sets `db_key_used_`, so init regenerates the
+//!                   file from the live set under the new key (fresh salt and
+//!                   iv, `change_key` migration);
+//!   * `db_key` empty + `old_db_key` matching an encrypted file is the same
+//!                   branch through `(db_key_.is_empty() && encryption_type_ !=
+//!                   None)` and the file is regenerated as plaintext;
+//!   * neither key matching is `Wrong password`: this side prints the same
+//!                   `init failed code=-1037284 message=Wrong password` line as
+//!                   the oracle (Binlog.h:48's `Error::WrongPassword`) and exits
+//!                   3, mirroring the C++ probe's normalised exit code.
+//!
+//! Usage: binlog_write_probe [--key <spec>] [--old-key <spec>] [--keep] <script.txt> <out_binlog>
 
 use std::env;
 use std::fs::{self, File};
@@ -268,6 +286,9 @@ struct Writer {
     need_sync: bool,
     /// `DbKey` in use; `None` is `DbKey::empty()` and means plaintext
     key: Option<Vec<u8>>,
+    /// `Binlog::old_db_key_`: only consulted when the `-3` header does not
+    /// match `key`, and a match through it never sets `db_key_used_`
+    old_key: Option<Vec<u8>>,
     header: Option<Header>,
     /// PBKDF2 of `key` under `header.salt`, cached for the whole generation
     derived: Option<[u8; 32]>,
@@ -279,7 +300,12 @@ impl Writer {
     /// `keep` is `--keep`: it skips `Binlog::destroy`, so the file already on
     /// disk is loaded instead of replaced (the only way to reach init's
     /// regenerate branch for a plaintext file opened with a key).
-    fn open(path: &str, key: Option<Vec<u8>>, keep: bool) -> Result<Self, String> {
+    fn open(
+        path: &str,
+        key: Option<Vec<u8>>,
+        old_key: Option<Vec<u8>>,
+        keep: bool,
+    ) -> Result<Self, String> {
         if !keep {
             let _ = fs::remove_file(format!("{path}.new"));
             let _ = fs::remove_file(path);
@@ -293,6 +319,7 @@ impl Writer {
             fd_size: 0,
             need_sync: false,
             key,
+            old_key,
             header: None,
             derived: None,
             cipher_offset: 0,
@@ -348,18 +375,41 @@ impl Writer {
             }
         }
         let body = &bytes[body_start..];
+        self.derived = None;
         let mut generate = false;
         match (&self.key, &header) {
             (Some(key), Some(found)) => {
                 let derived = derive_key(key, &found.salt);
-                if key_hash(&derived)[..] != found.hash[..] {
+                if key_hash(&derived)[..] == found.hash[..] {
+                    // `db_key_used_ = true`: init leaves the file alone
+                    self.derived = Some(derived);
+                } else if let Some(old_key) = &self.old_key {
+                    // The `old_db_key_` fallback decrypts the body but does not
+                    // set `db_key_used_`, so init regenerates under `key`.
+                    let old_derived = derive_key(old_key, &found.salt);
+                    if key_hash(&old_derived)[..] != found.hash[..] {
+                        return Err("Wrong password".to_owned());
+                    }
+                    self.derived = Some(old_derived);
+                    generate = true;
+                } else {
                     return Err("Wrong password".to_owned());
                 }
-                self.derived = Some(derived);
             }
             (Some(_), None) => generate = true,
-            // `Binlog::init` reports WrongPassword before it can reindex
-            (None, Some(_)) => return Err("Wrong password".to_owned()),
+            (None, Some(found)) => {
+                // `db_key_` is empty, so the header can only be read through
+                // `old_db_key_`; a success never sets `db_key_used_` and init's
+                // `db_key_.is_empty() && encryption_type_ != None` regenerates
+                // the file as plaintext.
+                let old_key = self.old_key.as_ref().ok_or_else(|| "Wrong password".to_owned())?;
+                let old_derived = derive_key(old_key, &found.salt);
+                if key_hash(&old_derived)[..] != found.hash[..] {
+                    return Err("Wrong password".to_owned());
+                }
+                self.derived = Some(old_derived);
+                generate = true;
+            }
             (None, None) => {}
         }
         let plain = match (&self.derived, &header) {
@@ -527,20 +577,44 @@ fn fail(what: &str, line: &str) -> ExitCode {
     ExitCode::from(2)
 }
 
+/// `td::Binlog::Error::WrongPassword` (Binlog.h:48), the code `Binlog::init`
+/// puts in the `Status` it returns for a header neither key opens.
+const WRONG_PASSWORD_CODE: i32 = -1037284;
+
+/// `empty` | `raw` (= raw_key("cucumber")) | `raw:<hex>`: the --key/--old-key
+/// grammar, the same one tools/fixtures/binlog_write_probe.cpp parses.
+fn parse_key_spec(spec: &str) -> Option<Option<Vec<u8>>> {
+    if spec == "empty" {
+        return Some(None);
+    }
+    if spec == "raw" {
+        return Some(Some(DEFAULT_KEY.to_vec()));
+    }
+    spec.strip_prefix("raw:").and_then(from_hex).map(Some)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let mut index = 1;
     let mut key: Option<Vec<u8>> = None;
+    let mut old_key: Option<Vec<u8>> = None;
     let mut keep = false;
     while index < args.len() {
-        if args[index] == "--key" && index + 1 < args.len() {
-            match args[index + 1].as_str() {
-                "empty" => key = None,
-                "raw" => key = Some(DEFAULT_KEY.to_vec()),
-                _ => {
-                    eprintln!("Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>");
+        if (args[index] == "--key" || args[index] == "--old-key") && index + 1 < args.len() {
+            let parsed = match parse_key_spec(&args[index + 1]) {
+                Some(parsed) => parsed,
+                None => {
+                    eprintln!(
+                        "Usage: binlog_write_probe [--key <spec>] [--old-key <spec>] [--keep] <script.txt> <out_binlog>"
+                    );
+                    eprintln!("  spec = empty | raw | raw:<hex>");
                     return ExitCode::from(2);
                 }
+            };
+            if args[index] == "--key" {
+                key = parsed;
+            } else {
+                old_key = parsed;
             }
             index += 2;
         } else if args[index] == "--keep" {
@@ -551,15 +625,22 @@ fn main() -> ExitCode {
         }
     }
     if args.len() - index != 2 {
-        eprintln!("Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>");
+        eprintln!(
+            "Usage: binlog_write_probe [--key <spec>] [--old-key <spec>] [--keep] <script.txt> <out_binlog>"
+        );
+        eprintln!("  spec = empty | raw | raw:<hex>");
         return ExitCode::from(2);
     }
     let script_path = &args[index];
     let out_path = &args[index + 1];
 
-    let mut writer = match Writer::open(out_path, key, keep) {
+    let mut writer = match Writer::open(out_path, key, old_key, keep) {
         Ok(writer) => writer,
         Err(error) => {
+            if error == "Wrong password" {
+                println!("init failed code={WRONG_PASSWORD_CODE} message=Wrong password");
+                return ExitCode::from(3);
+            }
             eprintln!("binlog_write_probe: init failed: {error}");
             return ExitCode::from(2);
         }

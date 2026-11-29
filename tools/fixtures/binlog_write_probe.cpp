@@ -1,6 +1,18 @@
 // Oracle for the td::Binlog write path (tddb/td/db/binlog/Binlog.{h,cpp} + BinlogEvent.cpp).
 //
-//   binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>
+//   binlog_write_probe [--key <spec>] [--old-key <spec>] [--keep] <script.txt> <out_binlog>
+//
+// `spec` is `empty` | `raw` (= `DbKey::raw_key("cucumber")`, the
+// `TdDb::as_db_key("")` default and the historical `--key raw`) | `raw:<hex>`.
+// Both options feed straight into `Binlog::init(path, cb, db_key, old_db_key)`:
+// `--key` is `db_key`, `--old-key` is `old_db_key`, and the latter is only
+// consulted while loading a `type = -3` header whose `key_hash` does not match
+// the derived new key (Binlog.cpp:352-372). A load that succeeds through
+// `old_db_key` does not set `db_key_used_`, so `init` regenerates the file
+// right afterwards (Binlog.cpp:225) -- that is the `change_key` migration.
+// A load that matches *neither* key is `Wrong password`: the probe prints
+// `init failed code=-1037284 message=Wrong password` (the td `Status` code from
+// Binlog.h:48, not a small errno) and exits 3.
 //
 // Plain `td::Binlog` is the driver: it is synchronous and needs no
 // Scheduler/actor at all (`Binlog::init` -> `load_binlog` -> `fd_.flush_write`),
@@ -185,6 +197,28 @@ std::string read_file(const std::string &path) {
   return buffer.str();
 }
 
+// `empty` | `raw` (= raw_key("cucumber")) | `raw:<hex>`, the same grammar the
+// probe's --key/--old-key options take.
+bool parse_key_spec(const std::string &spec, td::DbKey *key) {
+  if (spec == "empty") {
+    *key = td::DbKey::empty();
+    return true;
+  }
+  if (spec == "raw") {
+    *key = td::DbKey::raw_key("cucumber");
+    return true;
+  }
+  if (spec.compare(0, 4, "raw:") == 0) {
+    std::string bytes;
+    if (!parse_hex(spec.substr(4), &bytes)) {
+      return false;
+    }
+    *key = td::DbKey::raw_key(std::move(bytes));
+    return true;
+  }
+  return false;
+}
+
 uint32_t load_u32(const std::string &data, size_t offset) {
   uint32_t value = 0;
   std::memcpy(&value, data.data() + offset, 4);
@@ -244,19 +278,19 @@ int main(int argc, char *argv[]) {
 
   int arg = 1;
   td::DbKey current_key = td::DbKey::empty();
+  td::DbKey old_key = td::DbKey::empty();
   bool keep = false;
   while (arg < argc) {
     std::string flag = argv[arg];
-    if (flag == "--key" && arg + 1 < argc) {
-      std::string mode = argv[arg + 1];
-      if (mode == "empty") {
-        current_key = td::DbKey::empty();
-      } else if (mode == "raw") {
-        current_key = td::DbKey::raw_key("cucumber");
-      } else {
-        std::fprintf(stderr, "Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>\n");
+    if ((flag == "--key" || flag == "--old-key") && arg + 1 < argc) {
+      td::DbKey parsed;
+      if (!parse_key_spec(argv[arg + 1], &parsed)) {
+        std::fprintf(stderr,
+                     "Usage: binlog_write_probe [--key <spec>] [--old-key <spec>] [--keep] <script.txt> "
+                     "<out_binlog>\n  spec = empty | raw | raw:<hex>\n");
         return 2;
       }
+      (flag == "--key" ? current_key : old_key) = std::move(parsed);
       arg += 2;
     } else if (flag == "--keep") {
       keep = true;
@@ -266,7 +300,9 @@ int main(int argc, char *argv[]) {
     }
   }
   if (argc - arg != 2) {
-    std::fprintf(stderr, "Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>\n");
+    std::fprintf(stderr,
+                 "Usage: binlog_write_probe [--key <spec>] [--old-key <spec>] [--keep] <script.txt> "
+                 "<out_binlog>\n  spec = empty | raw | raw:<hex>\n");
     return 2;
   }
   std::string script_path = argv[arg];
@@ -283,11 +319,16 @@ int main(int argc, char *argv[]) {
   auto open = [&]() {
     binlog.reset();
     binlog = std::make_unique<td::Binlog>();
-    return binlog->init(out_path, [](const td::BinlogEvent &event) { print_replay(event); }, current_key);
+    return binlog->init(out_path, [](const td::BinlogEvent &event) { print_replay(event); }, current_key,
+                        old_key);
   };
-  if (open().is_error()) {
-    std::fprintf(stderr, "binlog_write_probe: init failed\n");
-    return 2;
+  auto init_status = open();
+  if (init_status.is_error()) {
+    // `Binlog::init` reports the td Status code (WrongPassword = -1037284); the
+    // probe narrates it and normalises the exit code to 3 for that one case.
+    auto is_wrong_password = init_status.code() == static_cast<int>(td::Binlog::Error::WrongPassword);
+    std::printf("init failed code=%d message=%s\n", init_status.code(), init_status.message().str().c_str());
+    return is_wrong_password ? 3 : 2;
   }
 
   std::ifstream script(script_path);

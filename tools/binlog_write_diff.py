@@ -51,12 +51,18 @@ criteria there are:
 `change_key` is driven through `Binlog::change_key`; it regenerates the file with
 a fresh header, and the Python check uses the key the script ends with, so a
 `change_key raw …` that is then reverted is judged end to end. `change_key empty`
-drops encryption and the file is then compared byte for byte again. Opening an
-encrypted file with `DbKey::empty()` is `WrongPassword`; neither probe can be
-driven there from a script (the file is destroyed at startup), so that path is a
-measured fact, not a case.
+drops encryption and the file is then compared byte by byte again.
 
-The two storage §4 items that neither lane had driven (docs/facts.md F323/F324):
+Both probes also take `--key <spec>` / `--old-key <spec>` (`empty` | `raw` |
+`raw:<hex>`), i.e. `Binlog::init`'s `db_key`/`old_db_key` pair, and `--keep`
+leaves the file on disk. Together those reach every reload branch: a header that
+matches the new key (`db_key_used_`, nothing written), one that only matches the
+old key (regenerate under the new one), a wrong key (`Wrong password`, both
+probes print `init failed code=-1037284 message=Wrong password` and exit 3), and
+an empty key over an encrypted file (migrate to plaintext).
+
+The storage §4 items that neither lane had driven (docs/facts.md F323/F324,
+F330/F331):
   * `reindex_plain` / `reindex_enc` cross the automatic reindex trigger for real.
     200 live frames totalling 66908 bytes plus 598 same-size rewrites take
     `fd_size` from 267500 (no reindex) to 267836 (`fd_size / 4 > 66908`), and the
@@ -79,6 +85,20 @@ The two storage §4 items that neither lane had driven (docs/facts.md F323/F324)
     exactly the ids the script rewrote. Measured: 199 of `reindex_plain`'s 200
     lines change, only in that field, and the untouched tail id does not.
     `expect_after_reindex` states that rule from the script, not from the output.
+  * `migrate_enc` / `migrate_plain` / `wrong_key` / `same_key_reopen`
+    (`migration_block`) drive the `change_key` migration branch of §4. One
+    76-byte live set (`MIGRATE_WRITE`: a rewritten id 1 and a TL-string id 3, id 2
+    erased) is written under `raw` (A), then reopened with `--key raw:<B>
+    --old-key raw --keep`: the load falls back to A, never sets `db_key_used_`,
+    and init regenerates the file under B -- 128 + 76 bytes, `key_hash`
+    recomputed from the new salt with B, and a reopen with B alone replays it
+    (`flags=1` for id 1). The plaintext variant (`--key empty --old-key raw`)
+    has no random salt at all, so its result is compared byte for byte.
+    `wrong_key` drops the old key: exit 3 and the same one-line narration on both
+    sides. `same_key_reopen` opens with the key the file already has: the file
+    must be byte-identical before and after. No ciphertext byte is compared in
+    the encrypted cases -- size, replay, cross-reads and the Python key checks
+    stand in for that.
 
 The Python side recomputes one frame's crc32 with zlib and reads the header
 fields back, which is the third opinion next to the two implementations.
@@ -513,8 +533,19 @@ def case_text(body) -> str:
     return "\n".join(body) + "\n"
 
 
-def run(exe: Path, script: Path, out: Path, env: dict, key: str = "empty", keep: bool = False):
-    args = [str(exe), "--key", key] + (["--keep"] if keep else []) + [str(script), str(out)]
+def run(
+    exe: Path,
+    script: Path,
+    out: Path,
+    env: dict,
+    key: str = "empty",
+    keep: bool = False,
+    old_key: str | None = None,
+):
+    args = [str(exe), "--key", key]
+    if old_key is not None:
+        args += ["--old-key", old_key]
+    args += (["--keep"] if keep else []) + [str(script), str(out)]
     proc = subprocess.run(args, capture_output=True, env=env)
     return proc.returncode, proc.stdout.decode("utf-8", "replace").splitlines()
 
@@ -890,6 +921,30 @@ REOPEN_IDLE = ["nextid", "close"]
 REOPEN_LIVE = 40 + 36
 REOPEN_REWRITTEN = {1}
 
+# The `change_key` migration corpus (§4, docs/facts.md F330/F331). One small
+# event set, so the live bytes are 76: a 40-byte rewrite frame (id 1, 8-byte
+# payload) and a 36-byte TL-string frame (id 3, `0102` padded to 4 bytes); id 2
+# is erased and gone. A regeneration therefore writes 128 + 76 = 204 bytes under
+# a key, or exactly 76 as plaintext. `rewrite` lands on id 1, so after a
+# regeneration the replay reports flags=1 for id 1 alone (F327's rule).
+MIGRATE_WRITE = [
+    "add 7 41424344",
+    "add 8 45464748",
+    "addtl 9 0102",
+    "rewrite 1 7 0102030405060708",
+    "erase 2",
+    "close",
+]
+MIGRATE_IDLE = ["nextid", "close"]
+MIGRATE_KEY = b"migration-key-B"
+MIGRATE_SPEC = "raw:" + MIGRATE_KEY.hex()
+MIGRATE_REWRITTEN = {1}
+MIGRATE_LIVE = 40 + 36
+# `Binlog::Error::WrongPassword` (Binlog.h:48): the code `Binlog::init` puts in
+# the Status, and the line both probes narrate (exit code normalised to 3).
+WRONG_PASSWORD_CODE = -1037284
+WRONG_PASSWORD_LINE = f"init failed code={WRONG_PASSWORD_CODE} message=Wrong password"
+
 
 def replay_blocks(lines: list[str]) -> list[list[str]]:
     """The `replay …` lines grouped by open: one block per init/reopen."""
@@ -1217,6 +1272,287 @@ def reopen_key_case(args, env) -> tuple[bool, int]:
     return True, spent
 
 
+def run_steps(case: str, steps, args, env) -> tuple[dict, int]:
+    """Drive one multi-run case on both sides, snapshotting the file after each run.
+
+    `steps` is (label, --key spec, --old-key spec or None, --keep, script body).
+    Both probes get the same script file and their own output path; `--keep`
+    leaves the previous run's file in place, which is the only way to reach
+    `Binlog::init`'s reload branches. Returns {label: {side: (rc, lines, bytes)}}
+    and the bytes spent (every snapshot counted once).
+    """
+    exes = {"oracle": Path(args.cpp), "rust": Path(args.rs)}
+    paths = {"oracle": WORK / "cpp" / f"{case}.binlog", "rust": WORK / "rs" / f"{case}.binlog"}
+    results: dict[str, dict[str, tuple]] = {}
+    spent = 0
+    for label, key, old_key, keep, body in steps:
+        script = WORK / "scripts" / f"{case}.{label}.txt"
+        script.write_text(case_text(body))
+        results[label] = {}
+        for side, exe in exes.items():
+            path = paths[side]
+            if not keep:
+                for leftover in (path, Path(str(path) + ".new")):
+                    leftover.unlink(missing_ok=True)
+            rc, lines = run(exe, script, path, env, key=key, old_key=old_key, keep=keep)
+            data = path.read_bytes() if path.exists() else b""
+            results[label][side] = (rc, lines, data)
+            spent += len(data)
+    return results, spent
+
+
+def migration_enc_case(args, env) -> tuple[bool, int]:
+    """§4 `change_key` A -> B: the old key is read once and the file is re-keyed."""
+    steps = [
+        ("write", "raw", None, False, MIGRATE_WRITE),
+        ("migrate", MIGRATE_SPEC, "raw", True, MIGRATE_IDLE),
+        ("reopen", MIGRATE_SPEC, None, True, MIGRATE_IDLE),
+    ]
+    results, spent = run_steps("migrate_enc", steps, args, env)
+    for label, *_ in steps:
+        for side in ("oracle", "rust"):
+            rc = results[label][side][0]
+            if rc != 0:
+                print(f"FAIL migrate_enc {label} {side}: exited {rc}")
+                return False, spent
+        if not compare_lines(
+            f"migrate_enc {label} narration", results[label]["oracle"][1], results[label]["rust"][1]
+        ):
+            return False, spent
+
+    # 1. the migration run replays the *old* generation (decrypted with the old
+    #    key), the reopen replays the regenerated one, and that must be the same
+    #    block with the rewritten ids at flags=1 (F327's rule)
+    before_blocks = replay_blocks(results["migrate"]["oracle"][1])
+    after_blocks = replay_blocks(results["reopen"]["oracle"][1])
+    if len(before_blocks) != 1 or len(after_blocks) != 1:
+        print(f"DIFF migrate_enc replay blocks: {len(before_blocks)}/{len(after_blocks)} (one open each)")
+        return False, spent
+    want_after = expect_after_reindex(before_blocks[0], MIGRATE_REWRITTEN)
+    if not compare_expected("migrate_enc reopen replay", want_after, after_blocks[0]):
+        return False, spent
+    rust_blocks = replay_blocks(results["reopen"]["rust"][1])
+    if len(rust_blocks) != 1 or not compare_lines("migrate_enc reopen replay cpp-vs-rust", after_blocks[0], rust_blocks[0]):
+        return False, spent
+
+    # 2. size: 128-byte header + the live frames the reopen replays, on both
+    #    generations and on both implementations; the summary line says so too
+    live = 0
+    for line in after_blocks[0]:
+        match = REPLAY_RE.match(line)
+        if match is None:
+            print(f"DIFF migrate_enc reopen replay line: {line!r}")
+            return False, spent
+        live += MIN_SIZE + int(match.group(4))
+    if live != MIGRATE_LIVE:
+        print(f"DIFF migrate_enc live bytes: {live} != {MIGRATE_LIVE}")
+        return False, spent
+    expected_size = REINDEX_HEADER + live
+    for label in ("migrate", "reopen"):
+        for side in ("oracle", "rust"):
+            data = results[label][side][2]
+            if len(data) != expected_size:
+                print(f"DIFF migrate_enc {label} {side} size: {len(data)} != {expected_size}")
+                return False, spent
+            if not is_encrypted(data):
+                print(f"DIFF migrate_enc {label} {side}: the file must start with a type -3 frame")
+                return False, spent
+        summary = f"summary encrypted size={expected_size}"
+        if results[label]["oracle"][1][-1] != summary:
+            print(f"DIFF migrate_enc {label} summary: {results[label]['oracle'][1][-1]!r} != {summary!r}")
+            return False, spent
+
+    # 3. the regenerated file is keyed by B: Python derives the key and key_hash
+    #    from each file's own salt, and the reopen above proves A is not needed
+    for label in ("migrate", "reopen"):
+        for side in ("oracle", "rust"):
+            if check_encryption_header(f"migrate_enc {label} {side}", results[label][side][2], MIGRATE_KEY) is None:
+                return False, spent
+
+    # 4. bidirectional cross-read with B alone: each side's reopen file is handed
+    #    to the other probe, which must narrate it exactly as the writer did
+    idle_script = WORK / "scripts" / "migrate_enc.reopen.txt"
+    cross_dir = WORK / "read"
+    cross_dir.mkdir(parents=True, exist_ok=True)
+    for writer, reader in (("oracle", "rust"), ("rust", "oracle")):
+        exe = Path(args.rs if reader == "rust" else args.cpp)
+        copy = cross_dir / f"migrate_enc.cross.{writer}.binlog"
+        copy.write_bytes(results["reopen"][writer][2])
+        rc, lines = run(exe, idle_script, copy, env, key=MIGRATE_SPEC, keep=True)
+        spent += copy.stat().st_size
+        if rc != 0:
+            print(f"FAIL migrate_enc cross-read {writer}->{reader}: exited {rc}")
+            return False, spent
+        if not compare_lines(f"migrate_enc cross-read {writer}->{reader}", results["reopen"][writer][1], lines):
+            return False, spent
+    return True, spent
+
+
+def migration_plain_case(args, env) -> tuple[bool, int]:
+    """§4 `change_key` to plaintext: the migrated file is compared byte for byte."""
+    steps = [
+        ("write", "raw", None, False, MIGRATE_WRITE),
+        ("migrate", "empty", "raw", True, MIGRATE_IDLE),
+        ("reopen", "empty", None, True, MIGRATE_IDLE),
+    ]
+    results, spent = run_steps("migrate_plain", steps, args, env)
+    for label, *_ in steps:
+        for side in ("oracle", "rust"):
+            rc = results[label][side][0]
+            if rc != 0:
+                print(f"FAIL migrate_plain {label} {side}: exited {rc}")
+                return False, spent
+        if not compare_lines(
+            f"migrate_plain {label} narration", results[label]["oracle"][1], results[label]["rust"][1]
+        ):
+            return False, spent
+
+    # 1. encrypted in, plaintext out, and the two implementations agree on every
+    #    byte of the result (F330 ③)
+    if not is_encrypted(results["write"]["oracle"][2]) or not is_encrypted(results["write"]["rust"][2]):
+        print("DIFF migrate_plain write: the input file must start with a type -3 frame")
+        return False, spent
+    cpp = results["migrate"]["oracle"][2]
+    rust = results["migrate"]["rust"][2]
+    if is_encrypted(cpp) or is_encrypted(rust):
+        print("DIFF migrate_plain migrate: the migrated file must be plaintext")
+        return False, spent
+    if not compare_files("migrate_plain migrate", cpp, rust):
+        return False, spent
+
+    # 2. the plaintext file is the live set only: Python walks its frames and
+    #    matches them against the replay the reopen printed, frame for frame
+    rows, consumed = frames(cpp)
+    if consumed != len(cpp):
+        print(f"DIFF migrate_plain leftover: {len(cpp) - consumed} bytes after {len(rows)} frames")
+        return False, spent
+    if sum(row["size"] for row in rows) != MIGRATE_LIVE:
+        print(f"DIFF migrate_plain size: {len(cpp)} != live {MIGRATE_LIVE}")
+        return False, spent
+    before_blocks = replay_blocks(results["migrate"]["oracle"][1])
+    after_blocks = replay_blocks(results["reopen"]["oracle"][1])
+    if len(before_blocks) != 1 or len(after_blocks) != 1:
+        print(f"DIFF migrate_plain replay blocks: {len(before_blocks)}/{len(after_blocks)} (one open each)")
+        return False, spent
+    after_rows = []
+    for line in after_blocks[0]:
+        match = REPLAY_RE.match(line)
+        if match is None:
+            print(f"DIFF migrate_plain reopen replay line: {line!r}")
+            return False, spent
+        after_rows.append((int(match.group(1)), int(match.group(2)), int(match.group(3)), int(match.group(4))))
+    if [(row["id"], row["type"], row["flags"], len(row["data"])) for row in rows] != after_rows:
+        print("DIFF migrate_plain frames: the file's frames are not the replay's live set")
+        return False, spent
+
+    # 3. the summary is a plaintext one over the file the reindex just wrote
+    summary = (
+        f"summary frames={len(rows)} size={len(cpp)} "
+        f"sha256={hashlib.sha256(cpp).hexdigest()} leftover=0"
+    )
+    if results["migrate"]["oracle"][1][-1] != summary:
+        print(f"DIFF migrate_plain summary: {results['migrate']['oracle'][1][-1]!r} != {summary!r}")
+        return False, spent
+
+    # 4. reopening the plaintext file without a key writes nothing, and the
+    #    replay follows F327's rule (flags=1 exactly for the rewritten ids)
+    want_after = expect_after_reindex(before_blocks[0], MIGRATE_REWRITTEN)
+    if not compare_expected("migrate_plain reopen replay", want_after, after_blocks[0]):
+        return False, spent
+    for side in ("oracle", "rust"):
+        if results["reopen"][side][2] != results["migrate"][side][2]:
+            print(f"DIFF migrate_plain reopen {side}: reopening the plaintext file rewrote it")
+            return False, spent
+    return True, spent
+
+
+def wrong_key_case(args, env) -> tuple[bool, int]:
+    """§4: the new key without the old one is `Wrong password` and writes nothing."""
+    steps = [
+        ("write", "raw", None, False, MIGRATE_WRITE),
+        ("wrong", MIGRATE_SPEC, None, True, MIGRATE_IDLE),
+    ]
+    results, spent = run_steps("wrong_key", steps, args, env)
+    rc = results["write"]["oracle"][0]
+    if rc != 0 or results["write"]["rust"][0] != 0:
+        print(f"FAIL wrong_key write: exited {rc}/{results['write']['rust'][0]}")
+        return False, spent
+    for side in ("oracle", "rust"):
+        rc, lines, data = results["wrong"][side]
+        if rc != 3:
+            print(f"DIFF wrong_key {side} exit: {rc} != 3")
+            return False, spent
+        if not compare_expected(f"wrong_key {side} narration", [WRONG_PASSWORD_LINE], lines):
+            return False, spent
+        if data != results["write"][side][2]:
+            print(f"DIFF wrong_key {side}: the failed open rewrote the file")
+            return False, spent
+    if not compare_lines("wrong_key narration", results["wrong"]["oracle"][1], results["wrong"]["rust"][1]):
+        return False, spent
+    return True, spent
+
+
+def same_key_reopen_case(args, env) -> tuple[bool, int]:
+    """§4 ④: the same key sets `db_key_used_`, so init leaves the file untouched."""
+    steps = [
+        ("write", MIGRATE_SPEC, None, False, MIGRATE_WRITE),
+        ("reopen", MIGRATE_SPEC, None, True, MIGRATE_IDLE),
+    ]
+    results, spent = run_steps("same_key_reopen", steps, args, env)
+    for label, *_ in steps:
+        for side in ("oracle", "rust"):
+            rc = results[label][side][0]
+            if rc != 0:
+                print(f"FAIL same_key_reopen {label} {side}: exited {rc}")
+                return False, spent
+        if not compare_lines(
+            f"same_key_reopen {label} narration", results[label]["oracle"][1], results[label]["rust"][1]
+        ):
+            return False, spent
+
+    for side in ("oracle", "rust"):
+        write = results["write"][side][2]
+        if not is_encrypted(write):
+            print(f"DIFF same_key_reopen write {side}: the file must start with a type -3 frame")
+            return False, spent
+        if results["reopen"][side][2] != write:
+            print(f"DIFF same_key_reopen reopen {side}: reopening with the same key rewrote the file")
+            return False, spent
+        if check_encryption_header(f"same_key_reopen {side}", write, MIGRATE_KEY) is None:
+            return False, spent
+    if len(results["write"]["oracle"][2]) != len(results["write"]["rust"][2]):
+        print(
+            f"DIFF same_key_reopen size: oracle={len(results['write']['oracle'][2])} "
+            f"rust={len(results['write']['rust'][2])}"
+        )
+        return False, spent
+
+    blocks = replay_blocks(results["reopen"]["oracle"][1])
+    ids = [[REPLAY_RE.match(line).group(1) for line in block] for block in blocks]
+    if ids != [["1", "3"]]:
+        print(f"DIFF same_key_reopen replay: {ids} != [['1', '3']]")
+        return False, spent
+    return True, spent
+
+
+def migration_block(args, env) -> tuple[int, int]:
+    """The `old_db_key` migration branch of §4, four cases."""
+    cases = (
+        ("migrate_enc", migration_enc_case),
+        ("migrate_plain", migration_plain_case),
+        ("wrong_key", wrong_key_case),
+        ("same_key_reopen", same_key_reopen_case),
+    )
+    spent = 0
+    for name, case in cases:
+        ok, bytes_used = case(args, env)
+        spent += bytes_used
+        if not ok:
+            print(f"FAIL {name}: see the DIFF above")
+            return -1, 0
+    return len(cases), spent
+
+
 def spec4_block(args, env) -> tuple[int, int]:
     """Both storage §4 items that this lane had never driven."""
     spent = 0
@@ -1278,6 +1614,14 @@ def main() -> int:
         return 1
     cases += spec_cases
     total_bytes += spec_bytes
+
+    migration_cases, migration_bytes = migration_block(args, env)
+    if migration_cases < 0:
+        return 1
+    cases += migration_cases
+    total_bytes += migration_bytes
+    if args.selftest:
+        print(f"SELFTEST MIGRATION: cases={migration_cases} bytes={migration_bytes}")
 
     elapsed = time.time() - started
     print(f"PASS cases={cases} bytes={total_bytes} elapsed={elapsed:.2f}s")
