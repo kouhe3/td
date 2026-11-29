@@ -147,6 +147,8 @@
 | `UserPrivacySetting` 的 `Type::Size` 两条 `UNREACHABLE`（`get_user_privacy_setting_object` / `get_input_privacy_key` 的 `default`） | unmeasured | `type_` 私有且无默认构造，公开 API 造不出 `Size`（F305）。回流条件：上游新增 public 构造或 `operator Type` 让 Size 可达时补两条 `--check` |
 | 枚举映射面（四）：`StickerType` 的四函数（`get_sticker_type` 两个重载、`get_sticker_type_object`、`operator<<`） | measured（F318/F319/F321：6 case + 3 check / 29 行语料 / 38 行输出，`PASS cases=6 checks=3`，0.67 s；21 条手算 cell。判据事实：`(is_mask, is_custom_emoji)` 里 custom 先判 ⇒ `(1,1) = CustomEmoji`；td_api `nullptr` → `Regular`；类 id `56345973` / `-1765394796` / `-120752249`；打印 `Regular`/`Mask`/`CustomEmoji`） | abort 的 stderr 文案不进判据 |
 | 枚举映射面（五）：`ConnectionState` 的 `get_update_connection_state_object`（内含 file-static 的六分支） | measured（F332/F333/F335：3 case + 2 check / 20 行语料 / 26 行输出，`PASS cases=3 checks=2`，0.39 s；15 条 cell。判据事实：五态类 id `1695405912 / -93187239 / -1298400670 / -188104009 / 48608492`、`update` id 恒 `1469292078`；`Empty=5` 走 UNREACHABLE、越界 6 走 LOG(FATAL)，两侧同 abort） | abort 的 stderr 文案不进判据 |
+| 颜色面：`PeerColor` 的五条构造路径（null / `peerColorCollectible` / 掩码缺失 / color 无效 / emoji 非零） | measured（F337/F338/F341：7 case / 34 行语料 / 46 行输出，`PASS cases=7 checks=0`，0.20 s；26 条 cell。判据事实：`peerColor::COLOR_MASK = 1`（不是 134217728）、`BACKGROUND_EMOJI_ID_MASK = 2` 但构造器**从不检查**它；`AccentColorId::is_valid` 只有下界（`7`/`INT32_MAX` 有效、`-1` 归零）、`CustomEmojiId::is_valid` 只判非零（`-1`/`INT64_MIN` 保留）） | `LOG(ERROR)` 的 stderr 文案（含 TL dump）不进判据 |
+| 验证状态面：`get_verification_status_object` | measured（F339/F340/F342：6 case / 53 行语料 / 86 行输出，`PASS cases=6 checks=0 selftest=15`，0.17 s。判据事实：null 臂只有 `(false,false,false,0)`；`emoji=-1`/`INT64_MIN`/`INT64_MAX` 原样进 `custom_emoji_id`；`Td*` 参数未使用（传 nullptr）） | — |
 
 ## 日期格式化面（`td::FormattedDate` 的 flags 位掩码）
 
