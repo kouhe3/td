@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=89 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=90 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -391,3 +391,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T150, T151, 台账, 门禁 | 预注册 round 89：slot 1 把 round 88 的一次性 40k 行随机语料升级成 `--fuzz` 正式模式（F379：同 seed A/A、阳性对照必须红、`--selftest` 路径与门禁项数不变）；slot 2 `ReferralProgramSortOrder`（F380/F381：三映射 + `nullptr`≡Profitability + 伪造对象的 `UNREACHABLE`）。plan gate 行 `round` 88 → 89。 |
 | 2026-11-29 | F379–F383 | T150, T151, 门禁, coverage-domain, 落点表 | round 89：slot 1 把随机语料固化成 `--fuzz` 正式模式（`mismatches=0`、A/A 相同、阳性对照红、`--selftest` 逐字不变、门禁项数不变）；slot 2 `ReferralProgramSortOrder`（`PASS cases=3 checks=2 lines=12`，11 条 cell；三映射单射、nullptr≡Profitability、伪造对象 abort）。门禁 94 → 95（只有 referral 加了脚本）。 |
 | 2026-11-29 | F384 | 全部 lane, 冻结树 | round 89 的 95 项快照入库：`docs/gate-7736de376.json`（commit `7736de376`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、186 s）；冻结树补 round 89 与快照行，门禁行改「95 项 / 86 条 lane」、任务表范围改 T1–T151。 |
+| 2026-11-29 | —（预注册，无实现） | T152, T153, 台账, 门禁 | 预注册 round 90：slot 1 新增 `tools/parse_text_entities_diff.py`（F385：按语法生成 HTML / Markdown v0/v1/v2 的嵌套语料，驱动两侧 `parseTextEntities`/`parseMarkdown`/`getMarkdownText` 逐字节比，再加一段 oracle 结果回喂的往返；四条自检 = `corpus md5` 稳定 + A/A + 每个 parse mode 用例数 > 0 + 阳性对照）与 slot 2 `ReactionListType`/`StickerListType`/`EmojiGroupType` 三个映射面（F386：DB key + 打印 + wire 三面，三个 `MAX_*` 是数组长度不是最大序号，`ProfilePhoto` 打印成 `ChatPhoto`）。plan gate 行 `round` 89 → 90。 |
