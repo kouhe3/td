@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=87 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=88 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -195,6 +195,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T145 | 并行 slot 2（round 86）：`DialogAdministrator` 的构造器抽取、`operator<<` 与两条 abort（非管理员状态 / 非法 UserId） | F360, F361, F363 | done（`dialog_administrator_diff.py`：5 case + 1 check / 29 行语料 / 40 行输出、`PASS cases=5 checks=1 lines=40`，0.29 s，20 条 cell。`Creator` → `creator=1` 且 `edited` 恒 0，强制管理员构造器 → `creator=0`；打印逐字含 `true/false`；`CHECK(is_administrator)` 是 abort 对。**`baduser` 实测不可达** ⇒ unmeasured；对象 getter 需 `UserManager` ⇒ blocked） |
 | T146 | 并行 slot 1（round 87）：`ToDoCompletion` 的构造器 / `is_valid` / `==` / `add_dependencies`（User 分支的可观测半边记 unmeasured） | F365, F366, F369 | done（`todo_completion_diff.py`：6 case + 1 check / 28 行语料 / 34 行输出、`PASS cases=6 checks=1 lines=34`，0.36 s，20 条 cell。`date>0` 严格、`==` 三字段；依赖面 chat `ids=-7` / channel `ids=-1000000000005`、User 为 `n=0`（进私有集合）；仪器打印 `unmeasured deps user`。三条 RED） |
 | T147 | 并行 slot 2（round 87）：`TonWalletOwnershipProof` 的三条 `Result` 错误与成功复制 | F367, F368, F370 | done（`ton_wallet_ownership_proof_diff.py`：6 case / 35 行语料 / 50 行输出、`PASS cases=6 checks=0 lines=50`，0.16 s，22 条 cell。公钥/签名长度严格 32/64、交叉 12 行只有 `(32,64)` 成功、`BufferSlice` 深拷贝、`timestamp` 原样。三条 RED） |
+| T148 | 并行 slot 1（round 88）：`AiComposeToneExample` 的 `is_empty`（AND 语义）、文本清洗、对象空判与 `==`（含实体差异） | F372, F373 | planned（round 88） |
+| T149 | 并行 slot 2（round 88）：`StarGiftBackground` 的三色透传、打印与 `==` | F374, F375 | planned（round 88） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -381,3 +383,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T146, T147, 台账, 门禁 | 预注册 round 87：`ToDoCompletion`（F365：`is_valid` 是 `date > 0`、`==` 三字段、`add_dependencies` 的 User 分支只进私有 `user_ids` ⇒ 可观测半边只有 chat/channel，User 记 unmeasured；F366 判据形态含 `ids` 排序以消掉 `FlatHashSet` 遍历序）与 `TonWalletOwnershipProof`（F367：三条严格长度的 `Result` 错误 + 成功复制；F368 判据形态）。plan gate 行 `round` 86 → 87。 |
 | 2026-11-29 | F365–F370 | T146, T147, 门禁, coverage-domain, 落点表 | round 87 两条：slot 1 `ToDoCompletion`（`PASS cases=6 checks=1 lines=34`，20 条 cell；`is_valid` 严格 `date>0`、`==` 三字段、依赖面 chat/channel 可观测而 User 进私有集合 ⇒ 仪器打印 `unmeasured deps user`；三条 RED）；slot 2 `TonWalletOwnershipProof`（`PASS cases=6 checks=0 lines=50`，22 条 cell；三条严格长度分支 + `BufferSlice` 深拷贝；三条 RED）。门禁 90 → 92。 |
 | 2026-11-29 | F371 | 全部 lane, 冻结树 | round 87 的 92 项快照入库：`docs/gate-1fb9f72a5.json`（commit `1fb9f72a5`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、155 s）；冻结树补 round 87 与快照行，门禁行改「92 项 / 83 条 lane」、任务表范围改 T1–T147。 |
+| 2026-11-29 | —（预注册，无实现） | T148, T149, 台账, 门禁 | 预注册 round 88：`AiComposeToneExample`（F372：`is_empty` 是两段 AND、与 ToS 同一条文本管线、`textWithEntities::entities_` 公开所以 `==` 能区分同文本不同实体；F373 判据形态）与 `StarGiftBackground`（F374：三色原样透传不做范围校验、打印十进制不 clamp；F375 判据形态）。plan gate 行 `round` 87 → 88。 |
