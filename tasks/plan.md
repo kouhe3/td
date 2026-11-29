@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=77 | status=running | date=2026-11-28
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=78 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -175,6 +175,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T125 | N1 续：`td::ReactionType` 纯值面——四种编码（空 / emoji / `#`+base64 / `$`）、三条构造（telegram_api / td_api / `paid()`）、三层出口、`get_hash`、`get_reaction_types_hash`、`<` 全序、`==`、打印；custom 的非法 base64 作 abort 对 | F287–F290 | done（`reaction_type_diff.py`：9 case + 3 check / 语料 79 行 / 输出 140 行、`PASS cases=9 checks=3 lines=140`，1.5 s，`corpus md5=4b5643c5`；17 条手算 cell。判据事实：四种编码、`$ < "" < "#…" < emoji` 的非字典序、空串两个 td_api 出口是 nullptr、`#`/`$` 防伪 + `check_utf8`、`get_hash` 的两条 md5 锚、paid 前置插入、`get_reaction_types_hash` 的符号扩展。**abort 对**：`#zz` 撞 base64 CHECK、`#abc` 撞 8 字节 CHECK、正常 custom 为 0。顺带把 `md5` 抽成 `rust/src/md5.rs`，`secure_storage_file` 的 `checks=102` 不变。RED：去掉 paid 特判 → `DIFF paid line 6`；`to_le`→`to_be` → `DIFF custom line 1`） |
 | T126 | `emoji.h` 面：七个纯函数（判定 / 结构 / 四个变换），并把 `rust/src/emoji.rs` 抽成共享模块供 `text_search::is_emoji` 复用——预注册预测「ZWJ 串上两侧不等价」 | F292–F296 | done（`emoji_diff.py`：5 case / 语料 2434 行（2370 全表 + 64 边界）/ 输出 4858 行、`PASS cases=5 lines=4858`，0.3 s，`corpus md5=9ab95b25`；19 条手算 cell。**勘误 F292**：旧 `binary_search` 的最早分歧不是 ZWJ 而是 `👍\uFE0F`（表里没有「基础 + 末尾 VS16」的通用形态，靠 `is_emoji_element` 剥 selector）；ZWJ 与 Fitzpatrick 的结论不变。三条变异：旧语义 → 三行红；删剥 selector → 红；删「两个连续 VS16」护栏 → **全绿**（该护栏在当前表下等价，记 F296）。`rust/src/emoji.rs` 共享后 `tdjson_diff` 仍 `failures=0`） |
 | T127 | 结清 F288 的 unmeasured：把 `rust/src/emoji.rs` 接回 `ReactionType::remove_emoji_selectors`，打开 `get_hash`/`get_reaction_types_hash` 的 emoji 分支；语料加 VS16 / Fitzpatrick / ZWJ 三种 emoji 的 hash 与 vechash | F298–F300 | done（`reaction_type_diff.py`：10 case + 3 check / 语料 88 行 / 输出 156 行、`PASS cases=10 checks=3 lines=156`，1.2 s，`corpus md5=77c96bf7`；新增 `emoji_hash` 八行 + **8 条 `hashlib` 反算 cell**。判据事实：`hash(👍+VS16) == hash(👍) == 150215612170160887`、Fitzpatrick 与 ZWJ 独立、`vechash` 的 int32 符号扩展与 custom 高低段混用一致。RED：恒等 → `emoji_hash line 2` 红；高低段对调 → `vectors line 5` 红。F288 的 unmeasured 关闭） |
+| T128 | 并行 slot 1（N1 续）：`td::StickerFormat` 纯枚举映射面——九个函数（td_api ↔ 枚举、mime、带点扩展名、`PhotoFormat`、两个 bool、大小表、打印），九条 abort 对 | F302, F303 | planned（round 78） |
+| T129 | 并行 slot 2（N1 续）：`td::UserPrivacySetting` 纯枚举映射面——四张 14 行映射、td_api 往返、wire / input 两套 id、nullptr 的 400 文案，两条 abort 对 | F304, F305 | planned（round 78） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -329,3 +331,5 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-28 | —（预注册，无实现） | T127, 台账, 门禁 | 预注册「`ReactionType` 的 emoji hash」：F298（`remove_emoji_selectors` 接回共享模块；预测 `hash(👍+VS16) == hash(👍)`，Fitzpatrick 与 ZWJ 各自独立；selftest 用 `hashlib` 反算）。plan gate 行 `round` 76 → 77。 |
 | 2026-11-28 | F298–F300 | T127, 门禁, coverage-domain, SPEC, 落点表 | round 77：「`ReactionType` 的 emoji hash」。`telegram_reaction_type.rs` 的 `remove_emoji_selectors` 改为调用共享 `rust/src/emoji.rs`（bin 里补 `mod emoji` 与 `mod emoji_table`）；`reaction_type_diff.py` 加 `emoji_hash` 八行 + 8 条 `hashlib` 反算 cell。`PASS cases=10 checks=3 lines=156`；F288 的 unmeasured 关闭。门禁项数不变（75，扩现有 lane）。 |
 | 2026-11-28 | F301 | 全部 lane, 冻结树 | round 77 的 75 项快照入库：`docs/gate-e8ee47c07.json`（commit `e8ee47c07`、`worktree_dirty=false`、`failures=0`、build `warnings=0`、205 s）；冻结树补 round 77 与快照行。 |
+| 2026-11-29 | —（预注册，无实现） | T128, T129, 台账, 门禁 | 预注册 round 78 的两条并行 lane：F302（`StickerFormat`：带点扩展名 vs `by_extension` 接受不带点 ⇒ 往返恒 Unknown；`object(Unknown)` 折到 `stickerFormatWebp`）+ F303（判据形态、九条 abort 对）、F304（`UserPrivacySetting`：四张表全双射、td_api 往返恒等、nullptr 是 400 文案）+ F305（两条 abort 对；`Type::Size` 记 unmeasured）。两条 lane 的文件集不相交（`tools/fixtures/*`、`rust/src/bin/*`、`tools/*_diff.py`），台账 / plan / coverage / SPEC 由主会话独占。plan gate 行 `round` 77 → 78。 |
+| 2026-11-29 | —（并行门） | T128, T129, 落点表 | 并行门（§1）逐项：控制面命令 ABI 冻结（script stdin + `--check` + `PASS` 行，与 20 条既有 lane 同形）、状态 digest = 两侧 stdout 逐行、仪器四件事在模板文件头齐备、lane 表落 `local://lanes.md`、隔离命名空间 = `work/sticker_format` 与 `work/user_privacy_setting` 两个目录 + 各自 exe / bin 名。共享写点三个（facts / plan / coverage-domain）与 SPEC 留主会话。 | 
