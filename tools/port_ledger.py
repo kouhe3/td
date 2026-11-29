@@ -15,6 +15,10 @@
     这是**上界**：名字撞车（`get`、`is_valid`）会误判为已判，所以它只能说「最多这么多」。
 
     「纯面」= 同目录文件里不出现 `G()` / `Global.h` / `Td::Td`——可直接链接静态库驱动。
+
+    **改了 `docs/facts.md` 或 `docs/coverage-domain.md` 之后必须重跑 `build`**：这两份文档本身是判据来源，
+    写进一条新事实就可能让某个定义从「未判」变「已判」（实测：round 97 的结清行把 `td/telegram/AiComposeTone.cpp`
+    变成被引用文件，已判数 413 → 417）。`check` 会在门禁里抓到这个漂移。
 """
 
 from __future__ import annotations
