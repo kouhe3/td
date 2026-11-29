@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=82 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=83 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -185,6 +185,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T135 | 并行 slot 2（round 81）：N2 ABI 密度——`tdjson_diff.py` 的 `MATCH` 表加边界 cell，零实现改动 | F325, F326, F328 | done（`MATCH` 1579 → **1609**，+30 cell（mime 8 / extension 6 / cleanFileName 11 / text entities 4 / getOption 1），`failures=0`，零实现改动，五组 RED 各一条；`getOption commit_hash` 故意不加（构建期常量）） |
 | T136 | 并行 slot 1（round 82）：收 storage SPEC §4 的 `change_key` 迁移分支——`old_db_key` 回退、加密→加密 / 加密→明文两种迁移、错误 key 的 rc=3、同 key 重开不重写 | F330, F331, F334 | done（`binlog_write` 30 → 34 case / 753,504 B，加密 9 → 13 / 475,584 B，字节增量 5,224 全是新 case。四种情形：`migrate_enc` 308 → 204 = 128 + 76（key_hash 用 B 重算、双向交叉读）；`migrate_plain` 76 B 明文两侧**逐字节相同**；`wrong_key` rc=3 且文件不变；`same_key_reopen` 前后 308 B 逐字节相同。四条 RED。**勘误 F330**：错误码是 `Binlog::Error::WrongPassword = -1037284` 映射 rc=3，不是 `Status::Error(3, …)`） |
 | T137 | 并行 slot 2（round 82）：`ConnectionState` 纯枚举映射面（五态 + 两个非法臂） | F332, F333, F335 | done（`connection_state_diff.py`：3 case + 2 check / 20 行语料 / 26 行输出、`PASS cases=3 checks=2 lines=26`，0.39 s，`corpus md5=0ceb5631`，15 条 cell。五态类 id `1695405912 / -93187239 / -1298400670 / -188104009 / 48608492`，`update=1469292078`；`Empty=5` 走 UNREACHABLE、6 走 LOG(FATAL)。RED：对调 `Connecting`/`Updating` 的 id → `states line 3`） |
+| T138 | 并行 slot 1（round 83）：`PeerColor` 构造函数的五条路径（null / 非 peerColor 对象 / 掩码缺失 / color 无效 / emoji 非零），钉两个 id 的「只有下界/零界」语义 | F337, F338 | planned（round 83） |
+| T139 | 并行 slot 2（round 83）：`VerificationStatus` 的 `get_verification_status_object`（四入参全假 → nullptr；`custom_emoji_id != 0` 即「有」） | F339, F340 | planned（round 83） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -356,3 +358,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T136, T137, 台账, 门禁 | 预注册 round 82：slot 1 收 `change_key` 的 `old_db_key` 迁移分支（F330：四种情形——迁移后只认新 key、只给新 key 是 rc=3、迁移到明文可逐字节比、同 key 重开字节不变；F331：判据形态 + 探针要把 `--key` 扩成 `empty\|raw\|raw:<hex>` 并新增 `--old-key`）；slot 2 `ConnectionState`（F332/F333：五态 + `Empty` 的 UNREACHABLE + 越界值的 LOG(FATAL)，两条 abort 对）。plan gate 行 `round` 81 → 82。 |
 | 2026-11-29 | F330–F335 | T136, T137, 门禁, coverage-domain, SPEC, 落点表 | round 82 两条 lane 落地：slot 1 收 `change_key` 的 `old_db_key` 迁移（`PASS cases=34 bytes=753504` / 加密 `cases=13 bytes=475584`；四种情形全绿，四条 RED；**勘误 F330**：真实错误码是 `Binlog::Error::WrongPassword = -1037284` 映射到 rc=3，不是 `Status::Error(3, …)`）；slot 2 `ConnectionState`（`PASS cases=3 checks=2 lines=26`，两条 abort 对）。门禁 81 → 82（`connection_state_diff.py` 被自动发现）。 |
 | 2026-11-29 | F336 | 全部 lane, 冻结树 | round 82 的 82 项快照入库：`docs/gate-7f2dd7fb6.json`（commit `7f2dd7fb6`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、190 s）；冻结树补 round 82 与快照行，门禁行改「82 项 / 73 条 lane」、任务表范围改 T1–T137。 |
+| 2026-11-29 | —（预注册，无实现） | T138, T139, 台账, 门禁 | 预注册 round 83：两条 `td/telegram` 小纯面——`PeerColor`（F337：五条路径 + `AccentColorId::is_valid` 只有下界、`CustomEmojiId::is_valid` 只判非零；F338：判据形态与无 abort）与 `VerificationStatus`（F339：全假 → nullptr、`!= 0` 即「有」；F340：16 组 bool + emoji 边界）。两条都可复制 `connection_state` lane 的模板。plan gate 行 `round` 82 → 83。 |
