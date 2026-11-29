@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=97 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=98 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -415,3 +415,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T166, T167, 台账, 门禁 | 预注册 round 97：新建 `tools/port_ledger.py`——把 TDLib 的 C++ 函数定义抽成表，标出哪些已被 lane 判过（F412：口径写死、已判是上界、块头关键字黑名单）；查询端 `where`/`unjudged`/`stats` 与门禁项 `check`（F413：只提交 markdown 快照，漂移即红）。这一轮不加语料面，只加一张地图——下一轮的面由 `unjudged --pure` 排序决定。plan gate 行 `round` 96 → 97。 |
 | 2026-11-29 | F412–F414 | T166, T167, 门禁, coverage-domain, 落点表, 冻结树 | round 97：新建 `tools/port_ledger.py`——抽 11,484 个 C++ 函数定义（507 个文件 / 221,495 行），标出 413 个（3.6%）已被 lane 判过、9,058 行（4.1%）；`check` 进 `TAIL_GATES` 成第 104 项（手工改一行即 `DRIFT line N` 红，已验证）。三个坑：块头关键字黑名单、去上游 `test/`/`benchmark/`、只提交 7 KB 的 markdown。门禁 103 → 104。 |
 | 2026-11-29 | F414 | 全部 lane, 冻结树 | round 97 的 104 项快照入库：`docs/gate-ed727a910.json`（commit `ed727a910`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、221 s）；冻结树补 round 97 与快照行，门禁行改「104 项 / 94 条 lane + 1 个 ledger」，任务表范围改 T1–T167。 |
+| 2026-11-29 | —（预注册，无实现） | T168, T169, 台账, 门禁 | 预注册 round 98：slot 1 给 `web_app_open_parameters` 加**多字节跨界**截断语料（F415 假设：`clean_input_string` 的截断是「写第 n 字节后若 `new_size >= 34997` 且末字节是 UTF-8 首字节，就回退一格并停」，所以 ASCII 恒落 34996，而 2/3/4 字节字符在前能把落点推到 34997/34998/34999；并补 `\xe2\x80\xa8` 与 `\xcc[\xb3\xbf\x8a]` 落在**串尾**时 `pos+n < str_size` 的边界——末位的 `\xcc\xb3` 不会被删）。判据 = lane 的 stdout 逐字节 + 手算 cell。slot 2 新建 `ai_compose_tone` lane（F416 假设：`operator==` **不比 `type_`**，所以「同 slug/emoji/title、其余全零」的 Custom 与 Default 相等；`get_input_ai_compose_tone` 对 Custom 只发 id/access_hash、对 Default 只发 slug；`author_user_id_`/`custom_emoji_id_` 非法时清零并 LOG；`has_name` 只比 `slug_`；`AiComposeTones` 只判**空容器**三条臂——`""`→nullptr、base64url 名→slug 输入、含非 base64url 字符→400 `Style not found`）。需 `Td` 的三处（`get_text_composition_style_object`、`AiComposeTones` 带 tones 的构造器、`get_update_…`）与 `add_dependencies`（`Dependencies` 无 `user_ids` 公开访问器）记 blocked。plan gate 行 `round` 97 → 98。 |
