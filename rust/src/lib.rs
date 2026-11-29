@@ -32,6 +32,8 @@ pub(crate) use client_abi::*;
 
 #[allow(dead_code)]
 mod unicode_tables;
+#[allow(dead_code)]
+mod telegram_hints;
 
 pub(crate) use unicode_tables::{
     PREPARE_SEARCH_CHARACTER_RANGES, PREPARE_SEARCH_CHARACTER_TABLE, TABLE_SIZE,
