@@ -258,3 +258,9 @@
 | `td/mtproto` | 7,443 | 同上 |
 | `tdactor` | 5,695 | 同上 |
 | `tdutils` | 48,142 | 同上 |
+
+## 定义级覆盖率（`docs/port-ledger.md`，round 97 起）
+
+| 面 | 状态 | 判据 / 缺口 |
+|---|---|---|
+| TDLib 的 C++ 函数定义：`td/`、`tddb/`、`tdutils/` 的 `.cpp`（去 `auto/`、vendored `sqlite/`、上游 `test/`、`benchmark/`；头文件 inline 不计） | measured（F412/F413：**11,484** 个定义 / 507 个文件 / 221,495 行；其中 **413** 个定义（3.6%）被 lane 判过，9,058 行（4.1%）；69 个文件至少有一个已判定义，438 个文件完全未判） | **这是上界**：名字撞车（`get`、`is_valid`）会把未判算成已判，真值只会更低；`check` 在门禁里保证数字不漂（`FAIL` 时打印第一个 `DRIFT line N`） |
