@@ -24,8 +24,8 @@
 ```bash
 cd C:/projects/td
 uv run python tools/binlog_diff.py --all --selftest        # 读侧：14 个 fixture，diff_lines=0
-uv run python tools/binlog_write_diff.py --selftest        # 写侧：30 case（21 明文 + 9 加密，含 reindex 与 key 重开），2.2 s
-uv run python tools/binlog_write_diff.py --encrypted       # 只跑加密半边，1.2 s
+uv run python tools/binlog_write_diff.py --selftest        # 写侧：34 case（21 明文 + 13 加密 + 4 迁移，含 reindex），2.5 s
+uv run python tools/binlog_write_diff.py --encrypted       # 只跑加密半边，1.6 s
 uv run python tools/crypto_diff.py --selftest              # 457 行，6.7 s
 uv run python tools/tddb_paths_diff.py --selftest          # 35 行 + 目录树，0.2 s
 uv run python tools/sqlite_kv_diff.py --selftest           # SQLite KV：11 case + 2 check，1.4 s
@@ -105,7 +105,7 @@ uv run python tools/sqlite_async_diff.py --selftest        # 异步层串行驱�
 | ~~明文文件用 key 重开（`Binlog::init` 的 regenerate 分支）~~ **已收（F327）** | 语料只从「空文件 + key」开始；把已有明文文件用 `--key raw` 打开会重生成整份文件，C++ 与 Rust 的帧序都还没判 | 先 `--key empty` 写一份，再 `--key raw` 重开并交叉读 |
 | `TQueue::close(Promise)` | 需要 actor 才能兑现 Promise | 造出脱离 actor 的 Promise |
 | `TdDb::open` 全流程 | 走 actor/Promise，需要 scheduler | 造出脱离 actor 的入口 |
-| `change_key` 的 `old_db_key` 迁移分支 | 未驱动 | 有迁移语料时 |
+| ~~`change_key` 的 `old_db_key` 迁移分支~~ **已收（F334）** | 未驱动 | 有迁移语料时 |
 | 同一 `Binlog` 对象加密后再 `init` | C++ 侧 `0xC0000005`（文件完好） | 不判；按 `TdDb` 的用法每次 open 新建对象 |
 | `erase_by_prefix` 的**多匹配**删除顺序 | 帧按 `WaitFreeHashMap` 遍历序写，移植哈希表才能复现 | 语料每次最多一个匹配；多键顺序由 `erase_batch` 覆盖 |
 | 异步层的延迟 flush 时序 | `MAX_PENDING_QUERY_DELAY = 10 ms` 与 `MAX_PENDING_QUERY_COUNT = 100` 要两个以上操作同时在飞才观察得到；串行驱动下每个 op 都等到 flush | 写一个「并发投递 N 个 op、只等 promise 计数」的驱动，并接受时序抖动 |
