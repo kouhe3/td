@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=81 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=82 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -181,8 +181,10 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T131 | 并行 slot 2（round 79）：`misc.cpp` 剩下的七个小纯函数（currency / language code / color / premium 双向 / auth codes / is_empty） | F311, F312, F314 | done（`misc_remainder_diff.py`：7 case / 138 行语料 / 262 行输出、`PASS cases=7 checks=0 lines=262`，0.20 s，`corpus md5=488aee49`；46 条手算 cell。判据事实：`MAX_AMOUNT` 是 12 个 9；`prem 0 → 7` 而 `premd 0 → 1`；`12345-67890` → **0 条**（10 位数字）；`is_empty_string` 对 `\0`/ZWSP/RTLO/BOM 都为空、截断 UTF-8 非空。RED：越界返回 0 → `premium_months line 1`） |
 | T132 | 并行 slot 1（round 80）：把 `Hints` 抽成共享文件 `rust/src/telegram_hints.rs`（hints lane 回归逐字不变），再判 `misc.cpp::search_strings_by_prefix` 的三条透出语义（限流前 total、`limit<0` 空表满 total、空 query 两态） | F316, F317, F320 | done（重构：`rust/src/telegram_hints.rs` 495 行 + `hints_probe.rs` 589 → 114 行，`lib.rs` **+2 行**；回归 `hints_diff.py` 三行**逐字不变**（`corpus md5=2c86c155… lines=160` / 43 cells / `PASS lines=156`），全量 build 0 warning。新 lane `prefix_search_diff.py`：9 case / 155 行语料 / 292 行输出、`PASS cases=9 checks=0 lines=292`，0.30 s，`corpus md5=e2b841c7`，36 条 cell。判据事实：`total` 是限流前（`limit 0 → total=3 n=0`）；`limit<0` → 空表 + 满 total；空 query `all=1` → `keys=0..N-1` 升序、`all=0` → `total=0`；空名字项登记成 `" "` ⇒ 只进空 query 与负数 total、不匹配任何非空 query。RED：把 total 换成 `keys.len()` → `limits line 5`） |
 | T133 | 并行 slot 2（round 80）：`StickerType` 纯枚举映射面（四函数、`is_custom_emoji` 优先、nullptr→Regular、三条 abort 对） | F318, F319, F321 | done（`sticker_type_diff.py`：6 case + 3 check / 29 行语料 / 38 行输出、`PASS cases=6 checks=3 lines=38`，0.67 s，`corpus md5=16b61b16`，21 条 cell。判据事实：`pair 1 1 → type=2`（custom 先判）；`api null → 0`（Regular）；类 id `Regular=56345973` / `Mask=-1765394796` / `CustomEmoji=-120752249`；打印 `Regular`/`Mask`/`CustomEmoji`；`rt` 恒等；三条 abort 对。RED：交换两个分支 → `pairs line 4`） |
-| T134 | 并行 slot 1（round 81）：收 storage SPEC §4 的两条回流项——`TQueueBinlog`/`Binlog` 的 **reindex**（明文 + `--key raw`）与**明文文件用 key 重开**（regenerate 分支） | F323, F324, F326 | planned（round 81） |
-| T135 | 并行 slot 2（round 81）：N2 ABI 密度——`tdjson_diff.py` 的 `MATCH` 表加边界 cell，零实现改动 | F325, F326 | planned（round 81） |
+| T134 | 并行 slot 1（round 81）：收 storage SPEC §4 的两条回流项——`TQueueBinlog`/`Binlog` 的 **reindex**（明文 + `--key raw`）与**明文文件用 key 重开**（regenerate 分支） | F323, F324, F326, F327 | done（`binlog_write` 27 → 30 case / 748,280 B，加密 7 → 9 / 470,360 B；存活集 66,908 B、reindex 后 200 帧、加密 67,036 = 128 + 帧和；明文配 key 重开 180 → 204 且 run3 与 run2 逐字节相同。**两处预注册预测被证伪并勘误**：触发档是 `(100000,4)` 而非 `(50000,5)`；reindex 后 replay 只差 `flags`（199/200 行），判据换成从脚本重写 id 集合反算） |
+| T135 | 并行 slot 2（round 81）：N2 ABI 密度——`tdjson_diff.py` 的 `MATCH` 表加边界 cell，零实现改动 | F325, F326, F328 | done（`MATCH` 1579 → **1609**，+30 cell（mime 8 / extension 6 / cleanFileName 11 / text entities 4 / getOption 1），`failures=0`，零实现改动，五组 RED 各一条；`getOption commit_hash` 故意不加（构建期常量）） |
+| T136 | 并行 slot 1（round 82）：收 storage SPEC §4 的 `change_key` 迁移分支——`old_db_key` 回退、加密→加密 / 加密→明文两种迁移、错误 key 的 rc=3、同 key 重开不重写 | F330, F331 | planned（round 82） |
+| T137 | 并行 slot 2（round 82）：`ConnectionState` 纯枚举映射面（五态 + 两个非法臂） | F332, F333 | planned（round 82） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -351,3 +353,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | F323–F328 | T134, T135, 门禁, coverage-domain, SPEC, 落点表 | round 81 两条 lane 落地：slot 1 收掉 storage SPEC §4 的两条回流项（reindex 明文+加密、明文配 key 重开），`PASS cases=30 bytes=748280` / 加密 `cases=9 bytes=470360`；过程中**两处预注册预测被 oracle 证伪并勘误**（触发档是 `(100000,4)` 而非 `(50000,5)`；reindex 后 replay 只差 `flags` 199 行，不是恒等），判据换成「从脚本的重写 id 集合反算 flags」。slot 2 ABI 密度 +30 cell，`MATCH` 1579 → 1609、零实现改动、五组 RED。门禁项数不变（81）。 |
 | 2026-11-29 | F327 | SPEC（storage + ABI） | storage SPEC 的 §2 命令注释与 §3 新增行同步到 `cases=30`；§4 的两条回流项划删除线并标「已收（F327）」；ABI SPEC 的 `MATCH 1579` 两处改成 `MATCH 1609`。修改过程中一次 `apply_patch` 误把 §4 标题当删除行，已 `git checkout` 该文件重做（diff 现在是 5/4）。 |
 | 2026-11-29 | F329 | 全部 lane, 冻结树 | round 81 的 81 项快照入库：`docs/gate-4a9b67ab8.json`（commit `4a9b67ab8`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、154 s）；冻结树补 round 81 与快照行，任务表范围改 T1–T135（门禁项数与 lane 数不变：81 项 / 72 条 lane）。 |
+| 2026-11-29 | —（预注册，无实现） | T136, T137, 台账, 门禁 | 预注册 round 82：slot 1 收 `change_key` 的 `old_db_key` 迁移分支（F330：四种情形——迁移后只认新 key、只给新 key 是 rc=3、迁移到明文可逐字节比、同 key 重开字节不变；F331：判据形态 + 探针要把 `--key` 扩成 `empty\|raw\|raw:<hex>` 并新增 `--old-key`）；slot 2 `ConnectionState`（F332/F333：五态 + `Empty` 的 UNREACHABLE + 越界值的 LOG(FATAL)，两条 abort 对）。plan gate 行 `round` 81 → 82。 |
