@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=94 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=95 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -406,3 +406,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T160, T161, 台账, 门禁 | 预注册 round 94：slot 1 给 `get_text_entities` 加 `pairs` 与 `chars` 两个入口（F402：两两组合 × 四种分隔符，含裸 `$`/`#`/`@`/`/` 与 `$$USD`；字符级随机串 1..8；第一次变异不红暴露了 `PAIR_TOKENS` 缺 `$$USD` 这个洞）；slot 2 新建 `active_story_state` lane（F403：非服务器 id 一律 null、live 压过 unread、非 live 的 `==` 只比「有没有未读」）。plan gate 行 `round` 93 → 94。 |
 | 2026-11-29 | F402–F404 | T160, T161, 门禁, coverage-domain, 落点表 | round 94：slot 1 给 `get_text_entities` 加 `pairs` 与 `chars` 两个入口（两两组合 × 四种分隔符、字符级随机串）；前置 1024 条全叉 + 20,000 条随机串零分歧，第一次变异不红暴露 `PAIR_TOKENS` 缺 `$$USD`，补上后三条变异全红，`--fuzz` 6000 case `mismatches=0`。slot 2 新建 `active_story_state`（`PASS cases=2 checks=0 lines=44`，9 条 cell，三条阳性对照全红）。门禁 100 → 101。 |
 | 2026-11-29 | F404 | 全部 lane, 冻结树 | round 94 的 101 项快照入库：`docs/gate-4fe7ef522.json`（commit `4fe7ef522`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、367 s）；冻结树补 round 94 与快照行，门禁行改「101 项 / 92 条 lane」、任务表范围改 T1–T161。 |
+| 2026-11-29 | —（预注册，无实现） | T162, T163, 台账, 门禁 | 预注册 round 95：slot 1 给 `get_text_entities` 加第六个入口 `triples`（三段 token + 随机分隔符），并补 `$USD@ab` 与 `23:60`/`1:60:00` 两类此前生成不出的近失（F405：第一版语料里对应两条变异都不红，说明是语料洞而不是等价）；slot 2 新建 `web_app_open_parameters` lane（F406：nullptr 默认、`FullSize` 两个 flag 都不置、`clean_input_string` 的字节类处置）。plan gate 行 `round` 94 → 95。 |

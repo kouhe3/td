@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fuzz_corpus
 import tdjson_diff as instrument
 
-ENTRY_POINTS = ("plain", "mixed", "boundary", "pairs", "chars")
+ENTRY_POINTS = ("plain", "mixed", "boundary", "pairs", "chars", "triples")
 
 NEUTRAL = ["a", "ab", "abc", "abc def", "\U0001F600", "\u4f60", "x-y", ".", " ", "  ", "\n"]
 
@@ -53,7 +53,21 @@ HASHTAGS = ["tag", "abc", "a", "\u6807\u7b7e", "x" * 40]
 CASHTAGS = ["USD", "BTC", "A", "1INCH", "ABCDEFGH", "usd", "Usd", "ABCDEFGHI"]
 COMMANDS = ["start", "a", "b_c", "1", "start@bot", "x" * 40]
 CARDS = ["4111111111111111", "5555555555554444", "4276380012345678", "4111111111111112"]
-TIMES = ["01:23", "0:00", "99:99", "1:2", "1:59", "1:60", "12:34:56", "1:2:3", "1234:56", "12345:56", "-1:23"]
+TIMES = [
+    "01:23",
+    "0:00",
+    "99:99",
+    "1:2",
+    "1:59",
+    "1:60",
+    "23:60",
+    "12:34:56",
+    "1:60:00",
+    "1:2:3",
+    "1234:56",
+    "12345:56",
+    "-1:23",
+]
 TONS = [
     "EQAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHx2j",
     "UQAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eH0Bm",
@@ -140,6 +154,8 @@ PAIR_TOKENS = [
     "/",
     "$$USD",
     "##tag",
+    "$USD@ab",
+    "$USD@abc",
     "$USD",
     "$a",
     "$1INCH",
@@ -223,6 +239,17 @@ def _pairs(rng) -> str:
     )
 
 
+def _triples(rng) -> str:
+    """Three triggers in random order with random separators — the pair sweep's successor."""
+    return (
+        fuzz_corpus.pick(rng, PAIR_TOKENS)
+        + fuzz_corpus.pick(rng, PAIR_SEPARATORS)
+        + fuzz_corpus.pick(rng, PAIR_TOKENS)
+        + fuzz_corpus.pick(rng, PAIR_SEPARATORS)
+        + fuzz_corpus.pick(rng, PAIR_TOKENS)
+    )
+
+
 def _chars(rng) -> str:
     """Character-level noise over the trigger alphabet."""
     return "".join(fuzz_corpus.pick(rng, CHAR_ALPHABET) for _ in range(fuzz_corpus.between(rng, 1, 8)))
@@ -241,8 +268,10 @@ def build_corpus(seed: int, rows: int):
             corpus.append(("mixed", _mixed(rng)))
         elif roll < 0.75:
             corpus.append(("boundary", _boundary(rng)))
-        elif roll < 0.90:
+        elif roll < 0.86:
             corpus.append(("pairs", _pairs(rng)))
+        elif roll < 0.94:
+            corpus.append(("triples", _triples(rng)))
         else:
             corpus.append(("chars", _chars(rng)))
     return corpus
