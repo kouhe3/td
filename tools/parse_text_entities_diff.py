@@ -16,9 +16,11 @@ Criteria:
       M = `getMarkdownText(F)` and F2 = `parseMarkdown(M)`, both sides at every
       step, and require F2 == F byte for byte on the rows where identity can
       hold. Which rows those are is **derived, not assumed** (2026-11-29):
-        * if `getMarkdownText` of F's text without entities does not return that
-          text unchanged, the normaliser is in play (a blank-only text becomes
-          empty, `U+2028` is dropped) and the row is skipped;
+        * probe F's text with **no entities** through the writer and the parser:
+          if it comes back changed, the normaliser is in play (a blank-only text
+          becomes empty, `U+2028` is dropped); if it parses into entities, the
+          text is live syntax (```` ```py ````, `[a](b)`) and the re-parse
+          legitimately rebuilds markup. Either way the row is skipped;
         * if F's entities overlap at all, the writer re-partitions them — inner
           entities inside `<pre>`/`<code>` are dropped, adjacent spoilers merge
           and split (`Spoiler[4,4]` + `Spoiler[4,1]` -> `Spoiler[4,3]` +
@@ -72,9 +74,18 @@ HTML_INLINE = ["b", "strong", "i", "em", "u", "ins", "s", "strike", "del", "code
 HTML_ATTR = [
     ('<a href="https://example.com/p?x=1">', "</a>"),
     ('<a href="tg://user?id=7">', "</a>"),
+    ('<a href="">', "</a>"),
+    ('<a href="x">', "</a>"),
+    ('<a href="http://a b">', "</a>"),
     ('<tg-emoji emoji-id="5368324170671202286">', "</tg-emoji>"),
+    ('<tg-emoji emoji-id="0">', "</tg-emoji>"),
+    ('<tg-emoji emoji-id="-5">', "</tg-emoji>"),
+    ('<tg-emoji emoji-id="abc">', "</tg-emoji>"),
     ('<tg-time unix="1700000000" format="wDT">', "</tg-time>"),
     ('<tg-time unix="1700000000" format="r">', "</tg-time>"),
+    ('<tg-time unix="0" format="zz">', "</tg-time>"),
+    ('<tg-time unix="-1" format="wDT">', "</tg-time>"),
+    ("<tg-time>", "</tg-time>"),
 ]
 HTML_ENTITIES = ["&amp;", "&lt;", "&gt;", "&quot;", "&#65;", "&#x1F600;", "&nbsp;", "&amp", "&#xZZ;"]
 HTML_BROKEN = ["<b>", "</i>", "<code>", "<a href=\"x\">", "</b>", "<pre>", "</tg-emoji>"]
@@ -83,6 +94,9 @@ MD2_WRAPS = [("*", "*"), ("_", "_"), ("__", "__"), ("~", "~"), ("||", "||"), ("`
 MD2_BROKEN = ["*", "_", "~", "`", "||", "```", "[x](", "\\"]
 MD1_WRAPS = [("*", "*"), ("_", "_"), ("`", "`")]
 MD1_BROKEN = ["*", "_", "`", "[x](", "\\"]
+MD2_URLS = ["https://e.com", "", "https://e.com/p_(x)", "tg://user?id=1", "http://a b"]
+MD1_URLS = ["https://e.com", "", "tg://user?id=1"]
+MD_ESCAPES = ["\\>", "\\*", "\\_", "\\`", "\\\\"]
 
 ENTRY_POINTS = ("html", "md2", "md1", "md0", "md3", "writer")
 
@@ -123,22 +137,30 @@ def _html(rng, depth: int) -> str:
     return "".join(parts)
 
 
-def _wrapped(rng, depth: int, wraps, broken) -> str:
+def _wrapped(rng, depth: int, wraps, broken, urls) -> str:
     roll = rng.random()
     if depth >= 3 or roll < 0.42:
         return _pick(rng, ATOMS) if roll < 0.24 else _atoms(rng)
     if roll < 0.82:
         opener, closer = _pick(rng, wraps)
-        return opener + _wrapped(rng, depth + 1, wraps, broken) + closer
+        return opener + _wrapped(rng, depth + 1, wraps, broken, urls) + closer
+    if roll < 0.88:
+        return "[" + _wrapped(rng, depth + 1, wraps, broken, urls) + "](" + _pick(rng, urls) + ")"
     if roll < 0.90:
-        return "```" + _pick(rng, ["", "py", "js"]) + "\n" + _wrapped(rng, depth + 1, wraps, broken) + "\n```"
+        return (
+            "```"
+            + _pick(rng, ["", "py", "js"])
+            + "\n"
+            + _wrapped(rng, depth + 1, wraps, broken, urls)
+            + "\n```"
+        )
     if roll < 0.95:
-        return ">" + _wrapped(rng, depth + 1, wraps, broken) + "\n"
-    return _pick(rng, broken) + _wrapped(rng, depth + 1, wraps, broken)
+        return ">" + _wrapped(rng, depth + 1, wraps, broken, urls) + "\n"
+    return _pick(rng, MD_ESCAPES) + _wrapped(rng, depth + 1, wraps, broken, urls)
 
 
-def _markdown(rng, wraps, broken) -> str:
-    body = _wrapped(rng, 0, wraps, broken)
+def _markdown(rng, wraps, broken, urls) -> str:
+    body = _wrapped(rng, 0, wraps, broken, urls)
     if rng.random() < 0.30:
         body = _atoms(rng) + body
     if rng.random() < 0.15:
@@ -192,25 +214,25 @@ def _request(rng):
     if roll < 0.55:
         return "md2", {
             "@type": "parseTextEntities",
-            "text": _markdown(rng, MD2_WRAPS, MD2_BROKEN),
+            "text": _markdown(rng, MD2_WRAPS, MD2_BROKEN, MD2_URLS),
             "parse_mode": {"@type": "textParseModeMarkdown", "version": 2},
         }
     if roll < 0.65:
         return "md1", {
             "@type": "parseTextEntities",
-            "text": _markdown(rng, MD1_WRAPS, MD1_BROKEN),
+            "text": _markdown(rng, MD1_WRAPS, MD1_BROKEN, MD1_URLS),
             "parse_mode": {"@type": "textParseModeMarkdown", "version": 1},
         }
     if roll < 0.70:
         return "md0", {
             "@type": "parseTextEntities",
-            "text": _markdown(rng, MD1_WRAPS, MD1_BROKEN),
+            "text": _markdown(rng, MD1_WRAPS, MD1_BROKEN, MD1_URLS),
             "parse_mode": {"@type": "textParseModeMarkdown", "version": 0},
         }
     if roll < 0.85:
         return "md3", {
             "@type": "parseMarkdown",
-            "text": {"@type": "formattedText", "text": _markdown(rng, MD2_WRAPS, MD2_BROKEN), "entities": []},
+            "text": {"@type": "formattedText", "text": _markdown(rng, MD2_WRAPS, MD2_BROKEN, MD2_URLS), "entities": []},
         }
     text = _atoms(rng)
     return "writer", {
@@ -240,6 +262,44 @@ def corpus_md5(corpus) -> str:
 
 
 # --- round trip -------------------------------------------------------------
+
+
+_INERT: dict[str, tuple[bool, str]] = {}
+
+
+def _text_is_inert(cpp, rs, text: str) -> tuple[bool, str]:
+    """Is this text a round-trip identity carrier with no entities at all?
+
+    Two questions, both answered by the oracle rather than assumed: does
+    `getMarkdownText` return the text unchanged, and does `parseMarkdown` of
+    that answer give back the very same object? A text like ```` ```py ```` is
+    live syntax and fails the second one.
+    """
+    if text in _INERT:
+        return _INERT[text]
+    plain = {"@type": "formattedText", "text": text, "entities": []}
+    markdown_request = _encode({"@type": "getMarkdownText", "text": plain})
+    cpp_markdown = instrument.run(cpp, markdown_request)
+    if cpp_markdown != instrument.run(rs, markdown_request):
+        result = (False, f"getMarkdownText diverged on the inert-text probe: {markdown_request.decode()[:160]}")
+        _INERT[text] = result
+        return result
+    if cpp_markdown is None or '"@type":"formattedText"' not in cpp_markdown:
+        _INERT[text] = (False, "")
+        return _INERT[text]
+    markdown = json.loads(cpp_markdown)
+    if markdown.get("text") != text:
+        _INERT[text] = (False, "")
+        return _INERT[text]
+    again_request = _encode({"@type": "parseMarkdown", "text": markdown})
+    cpp_again = instrument.run(cpp, again_request)
+    if cpp_again != instrument.run(rs, again_request):
+        result = (False, f"parseMarkdown diverged on the inert-text probe: {again_request.decode()[:160]}")
+        _INERT[text] = result
+        return result
+    inert = cpp_again is not None and '"@type":"formattedText"' in cpp_again and json.loads(cpp_again) == plain
+    _INERT[text] = (inert, "")
+    return _INERT[text]
 
 
 def _disjoint(entities, text: str) -> bool:
@@ -272,19 +332,15 @@ def round_trip(cpp, rs, corpus, limit: int) -> tuple[int, int, list[str]]:
         if first is None or '"@type":"formattedText"' not in first:
             continue
         formatted = json.loads(first)
-        # Whether identity can hold is derived, not assumed: ask the writer to
-        # format the same text with no entities. If it comes back changed, the
-        # normaliser is in play and this row is not a round-trip row at all.
-        plain = {"@type": "formattedText", "text": formatted.get("text", ""), "entities": []}
-        plain_request = _encode({"@type": "getMarkdownText", "text": plain})
-        cpp_plain = instrument.run(cpp, plain_request)
-        if cpp_plain != instrument.run(rs, plain_request):
-            failures.append(f"getMarkdownText diverged on the text probe: {plain_request.decode()[:160]}")
+        # Whether identity can hold is derived, not assumed: probe the text with
+        # no entities at all. Two things can break identity and both are asked
+        # for, not guessed: the writer normalises the text, or the text itself
+        # is live markdown syntax that the re-parse interprets as markup.
+        inert, probe_failure = _text_is_inert(cpp, rs, formatted.get("text", ""))
+        if probe_failure:
+            failures.append(probe_failure)
             continue
-        if cpp_plain is None or '"@type":"formattedText"' not in cpp_plain:
-            skipped += 1
-            continue
-        if json.loads(cpp_plain).get("text") != formatted.get("text"):
+        if not inert:
             skipped += 1
             continue
         if not _disjoint(formatted.get("entities", []), formatted.get("text", "")):

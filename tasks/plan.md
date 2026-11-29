@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=90 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=91 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -394,3 +394,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T152, T153, 台账, 门禁 | 预注册 round 90：slot 1 新增 `tools/parse_text_entities_diff.py`（F385：按语法生成 HTML / Markdown v0/v1/v2 的嵌套语料，驱动两侧 `parseTextEntities`/`parseMarkdown`/`getMarkdownText` 逐字节比，再加一段 oracle 结果回喂的往返；四条自检 = `corpus md5` 稳定 + A/A + 每个 parse mode 用例数 > 0 + 阳性对照）与 slot 2 `ReactionListType`/`StickerListType`/`EmojiGroupType` 三个映射面（F386：DB key + 打印 + wire 三面，三个 `MAX_*` 是数组长度不是最大序号，`ProfilePhoto` 打印成 `ChatPhoto`）。plan gate 行 `round` 89 → 90。 |
 | 2026-11-29 | F385–F389 | T152, T153, 门禁, coverage-domain, 落点表 | round 90：slot 1 新建 `tools/parse_text_entities_diff.py`（不带探针，直接驱动两个 dll；`--selftest` 150 行 `PASS cases=150 roundtrip=34 skipped=31`，10 条手算 cell + 比较器灵敏度自检；`--fuzz --seeds 1,2,3 --rows 2000` → 6000 case、`mismatches=0`、1.32 s；阳性对照三条：writer 关闭处 `**`→`*` 16 mismatch、`sort_entities` 次键翻转 case 4 红、开标记 `utf16_added += 2`→`+= 1` 3 mismatch），新增事实 F387（writer 的文本归一化 + 嵌套实体再分区 ⇒ 往返恒等只在「文本稳定 ∧ 实体不重叠」类上成立，且这两条从 writer 输出反算）与 F388（`parseMarkdown` 是 v3 方言）。slot 2 `list_type_mapping`（`PASS cases=7 checks=5 lines=48`，五条越界 abort 对，阳性对照四条全红）。门禁 95 → 97。 |
 | 2026-11-29 | F389 | 全部 lane, 冻结树 | round 90 的 97 项快照入库：`docs/gate-9ca3b2f9d.json`（commit `9ca3b2f9d`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、330 s）；冻结树补 round 90 与快照行，门禁行改「97 项 / 88 条 lane」、任务表范围改 T1–T153。 |
+| 2026-11-29 | —（预注册，无实现） | T154, T155, 台账, 门禁 | 预注册 round 91：slot 1 扩充 `parse_text_entities_diff.py` 的生成器（F390：v2 链接 / 三条坏 URL / `tg-emoji` 0 与负数与非法 id / `tg-time` 坏格式与负 unix / 围栏代码块 / `\>` 转义，五类都已用手抛探针确认不 abort 且两侧相同）；slot 2 新建 `ton_amount_ttl` lane（F391：`TonAmount` 的 `1<<51` 闭区间钳位 + `MessageTtl` 的负值清零，预期 0 条 abort 对）。plan gate 行 `round` 90 → 91。 |
