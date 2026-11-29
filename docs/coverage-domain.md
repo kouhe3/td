@@ -151,6 +151,8 @@
 | 验证状态面：`get_verification_status_object` | measured（F339/F340/F342：6 case / 53 行语料 / 86 行输出，`PASS cases=6 checks=0 selftest=15`，0.17 s。判据事实：null 臂只有 `(false,false,false,0)`；`emoji=-1`/`INT64_MIN`/`INT64_MAX` 原样进 `custom_emoji_id`；`Td*` 参数未使用（传 nullptr）） | — |
 | 群通话 id 面：`InputGroupCallId` 的值语义与对象构造器 | measured（F344/F345/F348：5 case + 1 check / 26 行语料 / 32 行输出，`PASS cases=5 checks=1`，0.29 s；18 条 cell。判据事实：`==` 只比 `group_call_id_` 而 `is_identical` 比两字段；`is_valid` 只判 id 非零；`get_hash` 只吃 id；打印 `input group call <id>` 不含 access_hash；错类对象（`inputGroupCallSlug`）经 LOG 后两字段留零；`nullptr` 是 CHECK abort） | `Hash<int64>` 本体与 `store`/`parse`（要 `Td`）不在范围内 |
 | 邮件验证码面：`SentEmailCode` | measured（F346/F347/F349：7 case / 44 行语料 / 66 行输出，`PASS cases=7 checks=0`，0.19 s；24 条 cell。判据事实：长度窗口 `[0,100)`（`-1/100/INT32_MAX` → 0）；`is_empty` 只看 pattern；字段逐字节透传；类 id `1151066659`；`len=` 用公开 `store` 模板读回） | 无 abort 对（函数无 CHECK）；TL parser 的字符串净化故意不经过 |
+| 服务条款面：`TermsOfService` | measured（F351/F352/F355：7 case / 38 行语料 / 54 行输出，`PASS cases=7 checks=0`，0.21 s；25 条 cell。判据事实：`id` 是 `dataJSON.data_` 原始字节；**六条「文本为空」路径都清 id**（空格、`\n  \n`、`U+2000`、`U+200B`、`U+00A0`、非法 UTF-8），`empty=` 区分「本来空」与「被清」；`min_age` **不看 `MIN_AGE_CONFIRM_MASK`**；文本终态 NUL→空格、`\r`/`U+2028` 被删；对象上 `entities` 恒为 0） | `fix_formatted_text` 的 35000 字节上限属那条 lane；非空 entity 向量本语法造不出 |
+| 通行密钥面：`Passkey` | measured（F353/F354/F356：5 case / 29 行语料 / 40 行输出，`PASS cases=5 checks=0`，0.15 s；23 条 cell。判据事实：构造器守卫 `!is_valid() && != CustomEmojiId()` 是恒假死代码（`A && !A`），五个 emoji 边界全原样；五字段逐字复制、日期不校验；类 id `-1200601505`） | 守卫体的 LOG 分支不可达（只有变异能触发）；`CustomEmojiId` 本体不在范围内 |
 
 ## 日期格式化面（`td::FormattedDate` 的 flags 位掩码）
 
