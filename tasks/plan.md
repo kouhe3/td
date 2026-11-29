@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=88 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=89 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -197,6 +197,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T147 | 并行 slot 2（round 87）：`TonWalletOwnershipProof` 的三条 `Result` 错误与成功复制 | F367, F368, F370 | done（`ton_wallet_ownership_proof_diff.py`：6 case / 35 行语料 / 50 行输出、`PASS cases=6 checks=0 lines=50`，0.16 s，22 条 cell。公钥/签名长度严格 32/64、交叉 12 行只有 `(32,64)` 成功、`BufferSlice` 深拷贝、`timestamp` 原样。三条 RED） |
 | T148 | 并行 slot 1（round 88）：`AiComposeToneExample` 的 `is_empty`（AND 语义）、文本清洗、对象空判与 `==`（含实体差异） | F372, F373, F376 | done（`ai_compose_tone_example_diff.py`：11 case / 85 行语料 / 140 行输出、`PASS cases=11 checks=0 lines=140`，0.54 s，25 条 cell。`is_empty` 两段 AND；实体管线实测（嵌套拆分、spoiler 合并、越界丢弃、surrogate 断开）；另做 40k 行随机语料逐字节一致，抓到一个 U+2028/U+0333 前进量 bug；`find_entities` 记 unmeasured） |
 | T149 | 并行 slot 2（round 88）：`StarGiftBackground` 的三色透传、打印与 `==` | F374, F375, F377 | done（`star_gift_background_diff.py`：9 case / 28 行语料 / 30 行输出、`PASS cases=9 checks=0 lines=30`，0.25 s，18 条 cell。三色不 clamp（`-1`/`INT32_MIN/MAX`/`0xFFFFFF`/`0x1000000` 全保留）、十进制打印、`==` 三字段。默认构造与 store/parse 记 unmeasured） |
+| T150 | 并行 slot 1（round 89）：把随机语料升级成 `ai_compose_tone_example_diff.py` 的 `--fuzz` 模式，并做 A/A 与阳性对照（重新注入 U+2028 前进量 bug 必须红） | F379 | planned（round 89） |
+| T151 | 并行 slot 2（round 89）：`ReferralProgramSortOrder` 三映射 + 伪造对象 abort | F380, F381 | planned（round 89） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -386,3 +388,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T148, T149, 台账, 门禁 | 预注册 round 88：`AiComposeToneExample`（F372：`is_empty` 是两段 AND、与 ToS 同一条文本管线、`textWithEntities::entities_` 公开所以 `==` 能区分同文本不同实体；F373 判据形态）与 `StarGiftBackground`（F374：三色原样透传不做范围校验、打印十进制不 clamp；F375 判据形态）。plan gate 行 `round` 87 → 88。 |
 | 2026-11-29 | F372–F377 | T148, T149, 门禁, coverage-domain, 落点表 | round 88 两条：slot 1 `AiComposeToneExample`（`PASS cases=11 checks=0 lines=140`，25 条 cell；`is_empty` 两段 AND、与 ToS 同一文本管线、实体可塞且 `==` 能区分；另做 40k 行随机语料抓到一个 U+2028/U+0333 前进量的转写 bug；`find_entities` 记 unmeasured）；slot 2 `StarGiftBackground`（`PASS cases=9 checks=0 lines=30`，18 条 cell；三色不 clamp、十进制打印、`==` 三字段）。门禁 92 → 94。 |
 | 2026-11-29 | F378 | 全部 lane, 冻结树 | round 88 的 94 项快照入库：`docs/gate-5d328b123.json`（commit `5d328b123`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、202 s）；冻结树补 round 88 与快照行，门禁行改「94 项 / 85 条 lane」、任务表范围改 T1–T149。 |
+| 2026-11-29 | —（预注册，无实现） | T150, T151, 台账, 门禁 | 预注册 round 89：slot 1 把 round 88 的一次性 40k 行随机语料升级成 `--fuzz` 正式模式（F379：同 seed A/A、阳性对照必须红、`--selftest` 路径与门禁项数不变）；slot 2 `ReferralProgramSortOrder`（F380/F381：三映射 + `nullptr`≡Profitability + 伪造对象的 `UNREACHABLE`）。plan gate 行 `round` 88 → 89。 |
