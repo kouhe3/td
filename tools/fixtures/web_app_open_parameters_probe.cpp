@@ -129,6 +129,17 @@ td::td_api::object_ptr<td::td_api::WebAppOpenMode> make_mode(Slice name) {
   std::exit(2);
 }
 
+// stdout is unbuffered (`_IONBF` below) so an abort cannot swallow earlier
+// lines, and a 35000-byte name is 70 KB of hex - one `printf("%s")` of that is
+// 70 K unbuffered writes. Emit the head, then the hex in a single `fwrite`.
+void print_name(const char *command, const td::WebAppOpenParameters &object) {
+  std::printf("%s mode=%s compact=%d full=%d name=", command, render_mode(object),
+              static_cast<int>(object.is_compact()), static_cast<int>(object.is_full_screen()));
+  std::string name_hex = to_hex(object.get_application_name());
+  std::fwrite(name_hex.data(), 1, name_hex.size(), stdout);
+  std::fputc('\n', stdout);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -151,14 +162,10 @@ int main(int argc, char **argv) {
       parameters->mode_ = make_mode(tokens[1]);
       parameters->application_name_ = from_hex(tokens[2]);
       td::WebAppOpenParameters object(std::move(parameters));
-      std::printf("params mode=%s compact=%d full=%d name=%s\n", render_mode(object),
-                  static_cast<int>(object.is_compact()), static_cast<int>(object.is_full_screen()),
-                  to_hex(object.get_application_name()).c_str());
+      print_name("params", object);
     } else if (command == "null") {
       td::WebAppOpenParameters object(nullptr);
-      std::printf("null mode=%s compact=%d full=%d name=%s\n", render_mode(object),
-                  static_cast<int>(object.is_compact()), static_cast<int>(object.is_full_screen()),
-                  to_hex(object.get_application_name()).c_str());
+      print_name("null", object);
     } else {
       std::fprintf(stderr, "unknown command %s\n", command.str().c_str());
       return 2;

@@ -10,15 +10,15 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 417（3.6%） |
+| 已判（上界） | 423（3.7%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9112（4.1%） |
+| 已判定义行数（上界） | 9193（4.2%） |
 
 ## 已判过的文件
 
 | 文件 | 定义 | 已判 | 占比 |
 |---|---:|---:|---:|
-| `td/telegram/MessageEntity.cpp` | 105 | 32 | 30.5% |
+| `td/telegram/MessageEntity.cpp` | 105 | 33 | 31.4% |
 | `td/telegram/NotificationManager.cpp` | 98 | 3 | 3.1% |
 | `td/telegram/TonWalletManager.cpp` | 96 | 2 | 2.1% |
 | `td/telegram/LanguagePackManager.cpp` | 68 | 4 | 5.9% |
@@ -54,7 +54,7 @@
 | `tdutils/td/utils/FileLog.cpp` | 11 | 2 | 18.2% |
 | `td/mtproto/TcpTransport.cpp` | 10 | 4 | 40.0% |
 | `td/telegram/StickerFormat.cpp` | 10 | 10 | 100.0% |
-| `td/telegram/AiComposeTone.cpp` | 9 | 4 | 44.4% |
+| `td/telegram/AiComposeTone.cpp` | 9 | 9 | 100.0% |
 | `td/telegram/Logging.cpp` | 9 | 0 | 0.0% |
 | `td/telegram/PhotoSizeSource.cpp` | 9 | 7 | 77.8% |
 | `tdutils/td/utils/emoji.cpp` | 9 | 8 | 88.9% |
