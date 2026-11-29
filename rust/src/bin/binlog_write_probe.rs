@@ -39,6 +39,14 @@
 //!                   The counters that trigger it are `fd_size_` (all bytes of
 //!                   the current generation, buffered ones included) and
 //!                   `total_raw_events_size_` (live frames only).
+//!   * `Binlog::init` regenerates an existing *plaintext* file when it is
+//!                   opened with a non-empty key: `db_key_used_` stays false
+//!                   through the load, so init calls `do_reindex()`, which
+//!                   installs a `-3` header and re-encrypts the live set. That
+//!                   is only reachable with `--keep` (the default run destroys
+//!                   the file first). Reopening the result with the same key
+//!                   finds `db_key_used_ == true` and writes nothing, so the
+//!                   file is byte-for-byte unchanged by the second reopen.
 //!
 //! Encryption -- `--key raw` (`DbKey::raw_key("cucumber")`) or a script
 //! `change_key raw <hex>`:
@@ -70,7 +78,11 @@
 //! must leave the same *plaintext* bytes behind; in plaintext mode that means the
 //! very same file.
 //!
-//! Usage: binlog_write_probe [--key empty|raw] <script.txt> <out_binlog>
+//! `bulk <count> <type> <hexdata>` is `count` identical `add`s narrated once
+//! (`bulk n=… first=… datalen=… nextid=…`), so a few-hundred-event corpus stays
+//! a few hundred script lines.
+//!
+//! Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>
 
 use std::env;
 use std::fs::{self, File};
@@ -264,9 +276,14 @@ struct Writer {
 }
 
 impl Writer {
-    fn open(path: &str, key: Option<Vec<u8>>) -> Result<Self, String> {
-        let _ = fs::remove_file(format!("{path}.new"));
-        let _ = fs::remove_file(path);
+    /// `keep` is `--keep`: it skips `Binlog::destroy`, so the file already on
+    /// disk is loaded instead of replaced (the only way to reach init's
+    /// regenerate branch for a plaintext file opened with a key).
+    fn open(path: &str, key: Option<Vec<u8>>, keep: bool) -> Result<Self, String> {
+        if !keep {
+            let _ = fs::remove_file(format!("{path}.new"));
+            let _ = fs::remove_file(path);
+        }
         let mut writer = Writer {
             path: path.to_owned(),
             file: None,
@@ -514,24 +531,33 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let mut index = 1;
     let mut key: Option<Vec<u8>> = None;
-    if args.len() == 5 {
-        if args[1] != "--key" || (args[2] != "empty" && args[2] != "raw") {
-            eprintln!("Usage: binlog_write_probe [--key empty|raw] <script.txt> <out_binlog>");
-            return ExitCode::from(2);
+    let mut keep = false;
+    while index < args.len() {
+        if args[index] == "--key" && index + 1 < args.len() {
+            match args[index + 1].as_str() {
+                "empty" => key = None,
+                "raw" => key = Some(DEFAULT_KEY.to_vec()),
+                _ => {
+                    eprintln!("Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>");
+                    return ExitCode::from(2);
+                }
+            }
+            index += 2;
+        } else if args[index] == "--keep" {
+            keep = true;
+            index += 1;
+        } else {
+            break;
         }
-        if args[2] == "raw" {
-            key = Some(DEFAULT_KEY.to_vec());
-        }
-        index = 3;
     }
     if args.len() - index != 2 {
-        eprintln!("Usage: binlog_write_probe [--key empty|raw] <script.txt> <out_binlog>");
+        eprintln!("Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>");
         return ExitCode::from(2);
     }
     let script_path = &args[index];
     let out_path = &args[index + 1];
 
-    let mut writer = match Writer::open(out_path, key) {
+    let mut writer = match Writer::open(out_path, key, keep) {
         Ok(writer) => writer,
         Err(error) => {
             eprintln!("binlog_write_probe: init failed: {error}");
@@ -589,6 +615,43 @@ fn main() -> ExitCode {
                     eprintln!("binlog_write_probe: {error}");
                     return ExitCode::from(2);
                 }
+            }
+            // `count` identical raw adds narrated once: ids are still assigned
+            // one by one, so first/nextid pin the counter without a line each.
+            "bulk" => {
+                if words.len() != 4 {
+                    return fail("bad bulk", line);
+                }
+                let count: u64 = match words[1].parse() {
+                    Ok(value) => value,
+                    Err(_) => return fail("bad count", line),
+                };
+                let event_type: i32 = match words[2].parse() {
+                    Ok(value) => value,
+                    Err(_) => return fail("bad type", line),
+                };
+                let payload = match from_hex(words[3]) {
+                    Some(payload) => payload,
+                    None => return fail("bad hex", line),
+                };
+                if payload.len() % 4 != 0 {
+                    println!("skip bulk type={event_type} len={} reason=unaligned", payload.len());
+                    continue;
+                }
+                let first = writer.last_event_id + 1;
+                for _ in 0..count {
+                    let id = writer.next_event_id();
+                    let event = make_event(id, event_type, 0, &payload);
+                    if let Err(error) = writer.add_frame(event) {
+                        eprintln!("binlog_write_probe: {error}");
+                        return ExitCode::from(2);
+                    }
+                }
+                println!(
+                    "bulk n={count} first={first} datalen={} nextid={}",
+                    payload.len(),
+                    writer.last_event_id + 1
+                );
             }
             "rewrite" => {
                 if words.len() != 4 {

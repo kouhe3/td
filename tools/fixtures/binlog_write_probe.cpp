@@ -1,6 +1,6 @@
 // Oracle for the td::Binlog write path (tddb/td/db/binlog/Binlog.{h,cpp} + BinlogEvent.cpp).
 //
-//   binlog_write_probe [--key empty|raw] <script.txt> <out_binlog>
+//   binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>
 //
 // Plain `td::Binlog` is the driver: it is synchronous and needs no
 // Scheduler/actor at all (`Binlog::init` -> `load_binlog` -> `fd_.flush_write`),
@@ -18,11 +18,18 @@
 // blocks immediately).
 //
 // The out file is destroyed first (Binlog::destroy) so every run starts empty,
-// then opened with init().  LOG output goes to stderr; stdout is the narration.
+// then opened with init().  `--keep` skips that destroy, so the run reopens
+// whatever is already on disk -- that is the only way to drive the second
+// branch of `Binlog::init` (an existing *plaintext* file opened with a
+// non-empty `db_key_` leaves `db_key_used_ == false`, so init calls
+// `do_reindex()` and the file is regenerated in place with a `-3` header and
+// encrypted frames; see docs/facts.md F324).
+// LOG output goes to stderr; stdout is the narration.
 //
 // Script lines (blank lines and '#' comments ignored):
 //   add <type> <hexdata>        raw payload, stored through create_storer(Slice)
 //   addtl <type> <hexdata>      payload stored as a TL `string` (length prefix + zero pad)
+//   bulk <count> <type> <hexdata>  `count` identical `add`s under one narration line
 //   rewrite <event_id> <type> <hexdata>
 //   erase <event_id>
 //   erasebatch <id>,<id>,...
@@ -32,6 +39,7 @@
 // Narration (one line per command, identical on the Rust side):
 //   add type=7 id=1 datalen=4
 //   addtl type=7 id=2 datalen=4 payload=1
+//   bulk n=200 first=1 nextid=201
 //   skip add type=7 len=3 reason=unaligned
 //   rewrite seq=3 target=1 type=7 datalen=8
 //   erase seq=4 target=2
@@ -54,6 +62,16 @@
 //     the process dies at Binlog.cpp:232 with "Trying to add event with bad size".
 //     The probe refuses such an `add` instead of dying, so one script can carry
 //     the case and both sides can be compared.
+//   * the automatic reindex is measured, not predicted: `need_reindex` is
+//     `fd_size > min_size && fd_size / rate > processor_->total_raw_events_size()`
+//     over (50000,5)/(100000,4)/(300000,3)/(500000,2), re-evaluated after *every*
+//     add. Because a same-size rewrite keeps the live byte count constant while
+//     `fd_size` grows by one frame, the (100000,4) row is always the first to
+//     fire: with L live bytes, the reindex lands on the rewrite that takes
+//     `fd_size` past `4 * L` (plaintext) or, under `--key raw`, on the one that
+//     takes `fd_size` past `4 * L` counting the 128-byte header too -- i.e. one
+//     rewrite earlier. `bulk` exists so a few-hundred-event corpus does not need
+//     one narration line per `add`.
 //   * `rewrite`/`erase` of an id that is not live makes
 //     BinlogEventsProcessor::do_event return "Ignore rewrite log event", which
 //     Binlog turns into LOG(FATAL) as well; the corpus only touches live ids.
@@ -219,10 +237,6 @@ int fail(const char *what, const std::string &line) {
 }  // namespace
 
 int main(int argc, char *argv[]) {
-  if (argc != 3 && argc != 5) {
-    std::fprintf(stderr, "Usage: binlog_write_probe [--key empty|raw] <script.txt> <out_binlog>\n");
-    return 2;
-  }
   // Unbuffered: LOG(FATAL)/access violations kill the process without flushing
   // stdio, and a lost narration line makes a crash much harder to place.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -230,22 +244,37 @@ int main(int argc, char *argv[]) {
 
   int arg = 1;
   td::DbKey current_key = td::DbKey::empty();
-  if (argc == 5) {
+  bool keep = false;
+  while (arg < argc) {
     std::string flag = argv[arg];
-    std::string mode = argv[arg + 1];
-    if (flag != "--key" || (mode != "empty" && mode != "raw")) {
-      std::fprintf(stderr, "Usage: binlog_write_probe [--key empty|raw] <script.txt> <out_binlog>\n");
-      return 2;
+    if (flag == "--key" && arg + 1 < argc) {
+      std::string mode = argv[arg + 1];
+      if (mode == "empty") {
+        current_key = td::DbKey::empty();
+      } else if (mode == "raw") {
+        current_key = td::DbKey::raw_key("cucumber");
+      } else {
+        std::fprintf(stderr, "Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>\n");
+        return 2;
+      }
+      arg += 2;
+    } else if (flag == "--keep") {
+      keep = true;
+      arg++;
+    } else {
+      break;
     }
-    if (mode == "raw") {
-      current_key = td::DbKey::raw_key("cucumber");
-    }
-    arg += 2;
+  }
+  if (argc - arg != 2) {
+    std::fprintf(stderr, "Usage: binlog_write_probe [--key empty|raw] [--keep] <script.txt> <out_binlog>\n");
+    return 2;
   }
   std::string script_path = argv[arg];
   std::string out_path = argv[arg + 1];
 
-  td::Binlog::destroy(out_path).ignore();
+  if (!keep) {
+    td::Binlog::destroy(out_path).ignore();
+  }
   // A fresh object per open: re-init'ing the same instance after an encrypted
   // session crashes (the stale `encryption_type_` drives the reader through the
   // AES byte flow over a plaintext header). TdDb and test/db.cpp reopen through a
@@ -305,6 +334,35 @@ int main(int argc, char *argv[]) {
         std::printf("addtl type=%d id=%llu datalen=%zu payload=%zu\n", type, static_cast<unsigned long long>(id),
                     data_size, payload.size());
       }
+      continue;
+    }
+
+    // `count` identical raw adds, narrated once: the ids are still assigned one
+    // by one, so `first`/`nextid` pin the counter without a line per event.
+    if (command == "bulk") {
+      std::string count_text;
+      std::string type_text;
+      std::string hex;
+      words >> count_text >> type_text >> hex;
+      auto count = std::strtoull(count_text.c_str(), nullptr, 10);
+      auto type = static_cast<td::int32>(std::strtoll(type_text.c_str(), nullptr, 10));
+      std::string payload;
+      if (words.fail() || !parse_hex(hex, &payload)) {
+        return fail("bad bulk", line);
+      }
+      if (payload.size() % 4 != 0) {
+        std::printf("skip bulk type=%d len=%zu reason=unaligned\n", type, payload.size());
+        continue;
+      }
+      auto storer = td::create_storer(td::Slice(payload));
+      auto data_size = storer.size();
+      auto first = binlog->peek_next_event_id();
+      for (td::uint64 i = 0; i < count; i++) {
+        binlog->add(type, storer);
+      }
+      std::printf("bulk n=%llu first=%llu datalen=%zu nextid=%llu\n", static_cast<unsigned long long>(count),
+                  static_cast<unsigned long long>(first), data_size,
+                  static_cast<unsigned long long>(binlog->peek_next_event_id()));
       continue;
     }
 

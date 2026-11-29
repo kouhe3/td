@@ -24,8 +24,8 @@
 ```bash
 cd C:/projects/td
 uv run python tools/binlog_diff.py --all --selftest        # 读侧：14 个 fixture，diff_lines=0
-uv run python tools/binlog_write_diff.py --selftest        # 写侧：27 case（20 明文 + 7 加密），1.9 s
-uv run python tools/binlog_write_diff.py --encrypted       # 只跑加密半边，0.9 s
+uv run python tools/binlog_write_diff.py --selftest        # 写侧：30 case（21 明文 + 9 加密，含 reindex 与 key 重开），2.2 s
+uv run python tools/binlog_write_diff.py --encrypted       # 只跑加密半边，1.2 s
 uv run python tools/crypto_diff.py --selftest              # 457 行，6.7 s
 uv run python tools/tddb_paths_diff.py --selftest          # 35 行 + 目录树，0.2 s
 uv run python tools/sqlite_kv_diff.py --selftest           # SQLite KV：11 case + 2 check，1.4 s
@@ -52,6 +52,7 @@ uv run python tools/sqlite_async_diff.py --selftest        # 异步层串行驱�
 | TQueueBinlog 加密代（`--key raw` = `DbKey::raw_key("cucumber")`） | **不比字节**（salt/iv 每代随机）：加密文件 `size = 明文 + 128`（明文 `-3` 头帧，CTR 保长）+ narration 除文件摘要外与明文逐行相同 + Python 用文件自身 salt 重算 key_hash + 带 key 的**双向交叉 replay** + 错误 key 对（两侧 `init err=Wrong password`、rc=3）+ 加密侧 FLOOR | 10 case × 2 代 / 10,592 B，`PASS cases=10`，3.2 s | F277–F280 |
 | `SqliteConnectionSafe` / `SqliteKeyValueSafe` | narration 逐行 + **文件存在性** + abort（致命文案里的 `state N` token）+ FLOOR | 8 case（6 + 2 abort）/ 122 行，1.9 s | F217–F219 |
 | `SqliteKeyValueAsync` | narration 逐行（含 promise 载荷）+ FLOOR + 两条 abort（空 key）+ 手算 cell | 6 case（4 + 2 abort）/ 70 行，1.8 s | F229–F231 |
+| binlog 写侧·reindex + 明文配 key 重开 | 明文段 = **文件逐字节** + `summary frames/size` 塌缩（= 存活集）+ 由脚本反算的 replay 期望（重写过的 id 保留 `flags=1`）；加密段 = **size 公式（128 + 帧和）+ 双向交叉读（`binlog_dump` / `binlog_head`）+ key_hash 用文件自身 salt 重算**，不比字节；`reopen_key` 另判 run3 与 run2 逐字节相同 | 3 case（`reindex_plain` / `reindex_enc` / `reopen_key`）/ 403,008 B，`PASS cases=30`，2.2 s | F323/F324/F327 |
 
 判据事实里最容易被接手方踩到的几条（全部有复现命令）：
 
@@ -100,8 +101,8 @@ uv run python tools/sqlite_async_diff.py --selftest        # 异步层串行驱�
 | `TQueue` 无 hint 的初始 tail | `Random::fast(2000001, MAX_ID/2)` 不可注入 | 语料全程给 hint；无 hint 只判「落在区间内」 |
 | `run_gc` 的 50 ms 预算与 `(++counter & 128)` 分片 | 小语料一轮远不到 50 ms，也不到 128 次迭代 | 造 >128 个事件并让一轮超过 50 ms，或把时钟变成参数 |
 | `Time::now()` 在 `clear` 的耗时告警里 | 只在超过 20 ms 时打日志 | 造一个清空耗时 >20 ms 的队列 |
-| `TQueueBinlog` 的 reindex（明文与加密都未驱动） | 语料 4,016 B，远低于 `> 50 KiB + 5:1 死比` 的触发线；加密下 reindex 会重写 `-3` 头并从头重加密，这条路径没有判据 | 造 10 万级事件的队列语料（两侧都跑 `--key raw`） |
-| 明文文件用 key 重开（`Binlog::init` 的 regenerate 分支） | 语料只从「空文件 + key」开始；把已有明文文件用 `--key raw` 打开会重生成整份文件，C++ 与 Rust 的帧序都还没判 | 先 `--key empty` 写一份，再 `--key raw` 重开并交叉读 |
+| ~~`TQueueBinlog` 的 reindex（明文与加密都未驱动）~~ **已收（F327）** | 语料 4,016 B，远低于 `> 50 KiB + 5:1 死比` 的触发线；加密下 reindex 会重写 `-3` 头并从头重加密，这条路径没有判据 | 造 10 万级事件的队列语料（两侧都跑 `--key raw`） |
+| ~~明文文件用 key 重开（`Binlog::init` 的 regenerate 分支）~~ **已收（F327）** | 语料只从「空文件 + key」开始；把已有明文文件用 `--key raw` 打开会重生成整份文件，C++ 与 Rust 的帧序都还没判 | 先 `--key empty` 写一份，再 `--key raw` 重开并交叉读 |
 | `TQueue::close(Promise)` | 需要 actor 才能兑现 Promise | 造出脱离 actor 的 Promise |
 | `TdDb::open` 全流程 | 走 actor/Promise，需要 scheduler | 造出脱离 actor 的入口 |
 | `change_key` 的 `old_db_key` 迁移分支 | 未驱动 | 有迁移语料时 |

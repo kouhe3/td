@@ -56,12 +56,38 @@ encrypted file with `DbKey::empty()` is `WrongPassword`; neither probe can be
 driven there from a script (the file is destroyed at startup), so that path is a
 measured fact, not a case.
 
+The two storage §4 items that neither lane had driven (docs/facts.md F323/F324):
+  * `reindex_plain` / `reindex_enc` cross the automatic reindex trigger for real.
+    200 live frames totalling 66908 bytes plus 598 same-size rewrites take
+    `fd_size` from 267500 (no reindex) to 267836 (`fd_size / 4 > 66908`), and the
+    last rewrite is the one that fires, so the file must end as the live set
+    alone: `summary frames=200 size=66908`, no partial frame. Under `--key raw`
+    the 128-byte header counts in `fd_size` too, so the crossing is one rewrite
+    earlier for every other corpus; 66908 was chosen to land both keys on the
+    same rewrite (encrypted `fd_size / 4` is one byte short at 597).
+  * `reopen_key` writes a plaintext corpus with `--key empty`, then reopens the
+    same path twice with `--key raw --keep` (`--keep` = do not
+    `Binlog::destroy`). Run 2 is `Binlog::init`'s regenerate branch:
+    `db_key_used_ == false` on a plaintext file, so `do_reindex()` installs a
+    `-3` header and re-encrypts the live set (128 + 76 bytes here). Run 3 finds
+    `db_key_used_ == true` and must leave the file byte-for-byte alone.
+  * replay after a regeneration is NOT line-identical to replay before it, which
+    F326 predicted it would be. `do_reindex` re-emits each live frame with the
+    bytes it was written with, so a surviving `rewrite` keeps Flags::Rewrite, and
+    the regenerated file lists each id once in ascending order -- nothing has a
+    predecessor to fold the flag into, so the replay reports `flags=1` for
+    exactly the ids the script rewrote. Measured: 199 of `reindex_plain`'s 200
+    lines change, only in that field, and the untouched tail id does not.
+    `expect_after_reindex` states that rule from the script, not from the output.
+
 The Python side recomputes one frame's crc32 with zlib and reads the header
 fields back, which is the third opinion next to the two implementations.
 
-Coverage boundary and invalidation: only the unencrypted writer is judged, so a
-change to `reset_encryption` / `AesCtrEncryptionEvent` / `change_key` cannot be
-seen here. The corpus deliberately touches only live ids, because rewriting or
+Coverage boundary and invalidation: the unencrypted writer is judged byte for
+byte and the encrypted one structurally (size, frame sequence, cross-reads, the
+key and key_hash recomputed in Python), so a change inside `reset_encryption` or
+`AesCtrEncryptionEvent` shows up as a size/frame-sequence/cross-read difference
+rather than as a byte difference. The corpus deliberately touches only live ids, because rewriting or
 erasing an unknown id makes `BinlogEventsProcessor` return an error that
 `Binlog` turns into LOG(FATAL) on the oracle side; the two `skip …` narrations
 cover the alignment precondition instead. Any edit to the frame layout,
@@ -114,6 +140,49 @@ def hexed(data: bytes) -> str:
 
 
 BIG = bytes(range(256)) * 256  # 65536 bytes, exactly 64 KiB
+
+# The §4 reindex corpus: 199 live events of a 304-byte payload (336-byte frames)
+# plus one 12-byte payload (a 44-byte frame), so the live set is 199 * 336 + 44 =
+# 66908 bytes; then same-size rewrites, which grow `fd_size` by one 336-byte
+# frame each while `total_raw_events_size` stays exactly 66908. Measured on the
+# oracle: `fd_size` reaches 267500 at 597 rewrites (fd/4 = 66875 <= 66908, no
+# reindex) and 267836 at 598 (fd/4 = 66959 > 66908 -> reindex), so the 598th
+# rewrite is the one that regenerates the file and the script ends on the live
+# set. The (100000,4) row is always the first to fire: the (50000,5) row needs
+# fd > 5 * live, and fd cannot reach that before 4 * live does.
+# Under `--key raw` the 128-byte header also counts in `fd_size`, which moves the
+# crossing one rewrite earlier; 66908 was picked so both keys cross on the same
+# rewrite (encrypted fd/4 = 66907 at 597, one byte short).
+REINDEX_PAYLOAD = b"ABCDEFGHIJKLMNOP" * 19  # 304 bytes -> a 336-byte frame
+REINDEX_TAIL = bytes(range(12))  # 12 bytes -> a 44-byte frame, never rewritten
+REINDEX_EVENTS = 199
+REINDEX_REWRITES = 598
+REINDEX_LIVE = REINDEX_EVENTS * (32 + len(REINDEX_PAYLOAD)) + 32 + len(REINDEX_TAIL)
+REINDEX_HEADER = 128  # the type -3 frame a keyed file starts with
+
+
+def reindex_script() -> list[str]:
+    """`reindex_plain`/`reindex_enc`: grow a 66908-byte live set past 4 * 66908.
+
+    The rewrites cycle over ids 1..199 and never touch the 44-byte tail id, so
+    the live byte count is constant and only `fd_size` moves.
+    """
+    body = [
+        f"bulk {REINDEX_EVENTS} 7 {hexed(REINDEX_PAYLOAD)}",
+        f"add 7 {hexed(REINDEX_TAIL)}",
+        "close",
+        "reopen",
+        "nextid",
+    ]
+    for index in range(REINDEX_REWRITES):
+        body.append(f"rewrite {index % REINDEX_EVENTS + 1} 7 {hexed(REINDEX_PAYLOAD)}")
+    body += ["close", "reopen", "nextid", "close"]
+    return body
+
+
+def reindexed_ids() -> set[int]:
+    return {index % REINDEX_EVENTS + 1 for index in range(REINDEX_REWRITES)}
+
 
 CASES = [
     # an empty script: init() creates the file, nothing is ever written
@@ -239,6 +308,12 @@ CASES = [
     # 50 KiB with a 5:1 dead ratio, so add_event reindexes and the final file is
     # the folded live set (measured: 114 frames, 4104 bytes)
     ("compact", ["add 7 41424344"] + ["rewrite 1 7 45464748"] * 1500 + ["add 7 48474645", "close"]),
+    # the §4 automatic reindex at scale: 200 live frames, 598 same-size rewrites,
+    # the last of which pushes `fd_size` past 4 * 66908 (see REINDEX_* above).
+    # The file must end as the live set only -- 200 frames, 66908 bytes -- and the
+    # replay after that regeneration differs from the replay before it in exactly
+    # one field per rewritten id (flags 0 -> 1), which reindex_block checks.
+    ("reindex_plain", reindex_script()),
 ]
 
 # (case, the key the script ends with, script). Every entry is opened with
@@ -438,8 +513,9 @@ def case_text(body) -> str:
     return "\n".join(body) + "\n"
 
 
-def run(exe: Path, script: Path, out: Path, env: dict, key: str = "empty"):
-    proc = subprocess.run([str(exe), "--key", key, str(script), str(out)], capture_output=True, env=env)
+def run(exe: Path, script: Path, out: Path, env: dict, key: str = "empty", keep: bool = False):
+    args = [str(exe), "--key", key] + (["--keep"] if keep else []) + [str(script), str(out)]
+    proc = subprocess.run(args, capture_output=True, env=env)
     return proc.returncode, proc.stdout.decode("utf-8", "replace").splitlines()
 
 
@@ -469,6 +545,20 @@ def compare_lines(name: str, cpp, rs) -> bool:
         right = rs[index] if index < len(rs) else None
         if left != right:
             print(f"DIFF {name} line {index + 1}: oracle={left!r} rust={right!r}")
+            return False
+    return True
+
+
+def compare_expected(name: str, expected, actual) -> bool:
+    """Same as compare_lines for checks where both sides are one implementation:
+    a derived expectation against an observed narration, not oracle against Rust."""
+    if expected == actual:
+        return True
+    for index in range(max(len(expected), len(actual))):
+        left = expected[index] if index < len(expected) else None
+        right = actual[index] if index < len(actual) else None
+        if left != right:
+            print(f"DIFF {name} line {index + 1}: expected={left!r} actual={right!r}")
             return False
     return True
 
@@ -582,6 +672,28 @@ def selftest(cpp_files: dict[str, bytes]) -> bool:
     ok &= want(caught, "the comparator must catch a flipped `extra` byte")
     ok &= want("offset=16" in captured.getvalue(), f"the diff must name offset 16: {captured.getvalue()!r}")
 
+    # 9. the §4 reindex really fired: append-only would be 267836 bytes, the file
+    #    is the live set only -- 200 frames, 199 of them rewrites
+    reindex = cpp_files["reindex_plain"]
+    reindex_rows, reindex_consumed = frames(reindex)
+    ok &= want(
+        len(reindex) == REINDEX_LIVE,
+        f"reindex_plain must shrink to the live {REINDEX_LIVE} bytes, got {len(reindex)}",
+    )
+    ok &= want(reindex_consumed == len(reindex), "reindex_plain has no partial frame")
+    ok &= want(
+        len(reindex_rows) == REINDEX_EVENTS + 1,
+        f"reindex_plain keeps {REINDEX_EVENTS + 1} frames, got {len(reindex_rows)}",
+    )
+    ok &= want(
+        sum(row["size"] for row in reindex_rows) == REINDEX_LIVE,
+        "the surviving frames sum to the file length",
+    )
+    ok &= want(
+        [row["flags"] for row in reindex_rows] == [1] * REINDEX_EVENTS + [0],
+        "the reindex keeps every rewrite frame's Flags::Rewrite and the tail id's 0",
+    )
+
     return ok
 
 
@@ -622,7 +734,10 @@ def plaintext_block(args, env) -> tuple[int, int]:
     if args.selftest:
         if not selftest(cpp_files):
             return -1, 0
-        print("SELFTEST OK: frame geometry, zlib crc32, empty payload, TL string padding, flush equivalence")
+        print(
+            "SELFTEST OK: frame geometry, zlib crc32, empty payload, TL string padding, "
+            "flush equivalence, reindex collapse"
+        )
     return len(CASES), total_bytes
 
 
@@ -755,6 +870,365 @@ def encrypted_block(args, env) -> tuple[int, int, dict]:
     return len(ENCRYPTED_CASES), total_bytes, measurements
 
 
+REPLAY_RE = re.compile(r"replay id=(\d+) type=(-?\d+) flags=(\d+) datalen=(\d+) data=(\S+)")
+
+# `reopen_key` run 1: a plaintext corpus whose live set is one rewritten event
+# (id 1, 40-byte rewrite frame) and one untouched one (id 3, 36-byte addtl), so
+# the regenerated file has to be exactly 128 + 76 bytes. Runs 2 and 3 open the
+# same path with `--keep` and only observe it.
+REOPEN_WRITE = [
+    "add 7 41424344",
+    "add 8 45464748",
+    "addtl 9 0102",
+    "rewrite 1 7 0102030405060708",
+    "erase 2",
+    "close",
+    "reopen",
+    "close",
+]
+REOPEN_IDLE = ["nextid", "close"]
+REOPEN_LIVE = 40 + 36
+REOPEN_REWRITTEN = {1}
+
+
+def replay_blocks(lines: list[str]) -> list[list[str]]:
+    """The `replay …` lines grouped by open: one block per init/reopen."""
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for line in lines:
+        if line.startswith("replay "):
+            current.append(line)
+        elif current:
+            blocks.append(current)
+            current = []
+    if current:
+        blocks.append(current)
+    return blocks
+
+
+def expect_after_reindex(before: list[str], rewritten: set[int]) -> list[str]:
+    """The replay block a regenerated file must print, derived from the previous one.
+
+    `do_reindex` re-emits every live frame with the bytes it was written with, so
+    a surviving `rewrite` still carries Flags::Rewrite. The regenerated file
+    lists each id once, ascending, so on the next load no frame has a predecessor
+    with a bigger `id * 2 + deleted`, nothing folds the flag away, and the replay
+    reports flags=1 for exactly the ids the script rewrote. Measured on the
+    oracle: 199 of the 200 lines of the reindex corpus change and they change in
+    that field alone, so F326's "replay 恒等" holds only for the ids that were
+    never rewritten; this is the exact form that replaces it.
+    """
+    expected = []
+    for line in before:
+        match = REPLAY_RE.match(line)
+        if match is None:
+            return []
+        flags = 1 if int(match.group(1)) in rewritten else int(match.group(3))
+        expected.append(
+            f"replay id={match.group(1)} type={match.group(2)} flags={flags} "
+            f"datalen={match.group(4)} data={match.group(5)}"
+        )
+    return expected
+
+
+def live_frames(data: bytes) -> list[dict]:
+    """The live set a plaintext file replays, folded the way the processor does.
+
+    Third opinion for the `reopen_key` size formula, independent of both writers:
+    a rewrite replaces the entry in place (first-add order is kept), an Empty
+    service frame deletes it, and every other negative type is written but never
+    replayed. The frame dicts keep the *stored* bytes, so a rewrite still shows
+    flags=1 -- which is what the decoders print for a regenerated file.
+    """
+    order: list[int] = []
+    live: dict[int, dict] = {}
+    for row in frames(data)[0]:
+        if row["type"] == -2:
+            live.pop(row["id"], None)
+        elif row["type"] < 0:
+            continue
+        else:
+            if row["id"] not in live:
+                order.append(row["id"])
+            live[row["id"]] = row
+    return [live[event_id] for event_id in order if event_id in live]
+
+
+def decoder_view(tool: Path, data: bytes, name: str, env) -> tuple[int, list[str], list[tuple]]:
+    """One fs-level read of `data` by `tool`: (exit, masked lines, event rows).
+
+    The copy is per call: `binlog_dump` reindexes a file that is not encrypted
+    with the key it opens with, so no decoder may be handed the live path.
+    """
+    copy = WORK / "read" / f"{name}.{Path(tool).stem}.binlog"
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_bytes(data)
+    status, lines = decoder_lines(Path(tool), copy, env)
+    masked = mask_header(lines)
+    return status, masked, event_rows(masked)
+
+
+def reindex_enc_case(args, env) -> tuple[bool, int]:
+    """storage §4 reindex under `--key raw`: same corpus, no byte comparison."""
+    script = WORK / "scripts" / "reindex_enc.txt"
+    script.write_text(case_text(reindex_script()))
+
+    # Plaintext reference: the same script under DbKey::empty() ends on the same
+    # live frames, so the encrypted file's size and frame rows are measured here
+    # rather than restated.
+    plain_out = WORK / "cpp" / "reindex_enc.plain.binlog"
+    plain_rc, plain_lines = run(Path(args.cpp), script, plain_out, env)
+    if plain_rc != 0:
+        print(f"FAIL reindex_enc: the plaintext reference exited {plain_rc}")
+        return False, 0
+    plain = plain_out.read_bytes()
+    plain_rows, consumed = frames(plain)
+    live = sum(row["size"] for row in plain_rows)
+    if consumed != len(plain) or len(plain) != live or live != REINDEX_LIVE:
+        print(
+            f"DIFF reindex_enc plaintext reference: size={len(plain)} consumed={consumed} "
+            f"frames={len(plain_rows)} live={live} expected={REINDEX_LIVE}"
+        )
+        return False, 0
+    spent = len(plain)
+
+    cpp_out = WORK / "cpp" / "reindex_enc.binlog"
+    again_out = WORK / "cpp" / "reindex_enc.2.binlog"
+    rs_out = WORK / "rs" / "reindex_enc.binlog"
+    cpp_rc, cpp_lines = run(Path(args.cpp), script, cpp_out, env, key="raw")
+    again_rc, again_lines = run(Path(args.cpp), script, again_out, env, key="raw")
+    rs_rc, rs_lines = run(Path(args.rs), script, rs_out, env, key="raw")
+    if cpp_rc != rs_rc or cpp_rc != again_rc:
+        print(f"DIFF reindex_enc exit code: oracle={cpp_rc} oracle2={again_rc} rust={rs_rc}")
+        return False, spent
+    if cpp_rc != 0:
+        print(f"FAIL reindex_enc: both sides exited {cpp_rc}")
+        return False, spent
+    cpp = cpp_out.read_bytes()
+    again = again_out.read_bytes()
+    rust = rs_out.read_bytes()
+    spent += len(cpp) + len(again) + len(rust)
+
+    # 1. narration: no random bytes are narrated, so it matches exactly -- and it
+    #    is the plaintext run's narration apart from the summary line, because
+    #    the reindex collapses to the same live set under either key
+    if not compare_lines("reindex_enc narration", cpp_lines, rs_lines):
+        return False, spent
+    if again_lines != cpp_lines:
+        print("FLOOR FAIL: the oracle narration changed on the second run of reindex_enc")
+        return False, spent
+    if not compare_expected("reindex_enc plain-vs-enc narration", plain_lines[:-1], cpp_lines[:-1]):
+        return False, spent
+
+    # 2. size: 128-byte header + the live frame sum, identical on all three files
+    if len(cpp) != REINDEX_HEADER + live:
+        print(f"DIFF reindex_enc size: {len(cpp)} != header {REINDEX_HEADER} + live {live}")
+        return False, spent
+    if len(rust) != len(cpp) or len(again) != len(cpp):
+        print(f"DIFF reindex_enc size: oracle={len(cpp)} second={len(again)} rust={len(rust)}")
+        return False, spent
+    if not is_encrypted(cpp) or not is_encrypted(rust):
+        print("DIFF reindex_enc: the file must start with a type -3 frame")
+        return False, spent
+
+    # 3. replay: the block after the reindex is the block before it with the
+    #    rewritten ids at flags=1, and the plaintext run says the same thing
+    encrypted_blocks = replay_blocks(cpp_lines)
+    plain_blocks = replay_blocks(plain_lines)
+    if len(encrypted_blocks) != 2 or len(plain_blocks) != 2:
+        print(
+            f"DIFF reindex_enc replay blocks: encrypted={len(encrypted_blocks)} "
+            f"plain={len(plain_blocks)} (two opens expected)"
+        )
+        return False, spent
+    want_after = expect_after_reindex(encrypted_blocks[0], reindexed_ids())
+    if not compare_expected("reindex_enc replay after reindex", want_after, encrypted_blocks[1]):
+        return False, spent
+    if not compare_expected("reindex_enc replay plain-vs-enc", plain_blocks[1], encrypted_blocks[1]):
+        return False, spent
+
+    # 4. randomness stays local: two oracle runs diverge inside the salt only
+    divergence = common_prefix(cpp, again)
+    if divergence < HEADER_SIZE + HEADER_FLAGS_SIZE:
+        print(f"DIFF reindex_enc randomness leaked: two oracle runs share only {divergence} bytes")
+        return False, spent
+    if cpp == again:
+        print("DIFF reindex_enc randomness: two oracle runs are byte identical")
+        return False, spent
+
+    # 5. two decoders read both implementations' files (the C++ binlog_dump reads
+    #    the Rust file and the Rust binlog_head reads the C++ file: that is the
+    #    bidirectional cross-read) and must print the plaintext frame sequence
+    expected_rows = [(0, SERVICE_AES_CTR_ENCRYPTION, 0, REINDEX_HEADER - MIN_SIZE)] + [
+        (row["id"], row["type"], row["flags"], len(row["data"])) for row in plain_rows
+    ]
+    for tool in (DUMP, HEAD):
+        if not Path(tool).exists():
+            print(f"MISSING {tool}")
+            return False, spent
+        label = Path(tool).stem
+        cpp_status, cpp_view, cpp_rows = decoder_view(Path(tool), cpp, "reindex_enc.cpp", env)
+        rust_status, rust_view, _ = decoder_view(Path(tool), rust, "reindex_enc.rs", env)
+        if cpp_status != 0 or rust_status != 0:
+            detail = rust_view[-1] if rust_view else ""
+            print(f"DIFF reindex_enc {label} exit: oracle={cpp_status} rust={rust_status} last={detail[:160]!r}")
+            return False, spent
+        if not compare_lines(f"reindex_enc {label} cpp-vs-rust", cpp_view, rust_view):
+            return False, spent
+        if cpp_rows != expected_rows:
+            index = next(
+                (i for i in range(min(len(cpp_rows), len(expected_rows))) if cpp_rows[i] != expected_rows[i]),
+                min(len(cpp_rows), len(expected_rows)),
+            )
+            print(
+                f"DIFF reindex_enc {label} frame {index}: decoded="
+                f"{cpp_rows[index] if index < len(cpp_rows) else None} expected="
+                f"{expected_rows[index] if index < len(expected_rows) else None} "
+                f"(rows={len(cpp_rows)} expected={len(expected_rows)})"
+            )
+            return False, spent
+        decoded = sum(row[3] + MIN_SIZE for row in cpp_rows)
+        if decoded != len(cpp):
+            print(f"DIFF reindex_enc {label} structure: decoded {decoded} bytes, file has {len(cpp)}")
+            return False, spent
+
+    # 6. Python: header layout, PBKDF2 key and HMAC key_hash from the file's salt
+    if check_encryption_header("reindex_enc", cpp, DEFAULT_KEY) is None:
+        return False, spent
+    if check_encryption_header("reindex_enc rust", rust, DEFAULT_KEY) is None:
+        return False, spent
+    return True, spent
+
+
+def reopen_key_case(args, env) -> tuple[bool, int]:
+    """storage §4: a plaintext file reopened with a key, then idempotently again."""
+    write_script = WORK / "scripts" / "reopen_key_write.txt"
+    write_script.write_text(case_text(REOPEN_WRITE))
+    idle_script = WORK / "scripts" / "reopen_key_idle.txt"
+    idle_script.write_text(case_text(REOPEN_IDLE))
+
+    sides = (("oracle", Path(args.cpp)), ("rust", Path(args.rs)))
+    paths = {"oracle": WORK / "cpp" / "reopen_key.binlog", "rust": WORK / "rs" / "reopen_key.binlog"}
+    files: dict[str, list[bytes]] = {}
+    runs: dict[str, list[list[str]]] = {}
+    spent = 0
+    for label, exe in sides:
+        path = paths[label]
+        for leftover in (path, Path(str(path) + ".new")):
+            leftover.unlink(missing_ok=True)
+        rc, lines = run(exe, write_script, path, env)
+        if rc != 0:
+            print(f"FAIL reopen_key run1 {label}: exited {rc}")
+            return False, spent
+        files[label] = [path.read_bytes()]
+        runs[label] = [lines]
+        for index in (2, 3):
+            rc, lines = run(exe, idle_script, path, env, key="raw", keep=True)
+            if rc != 0:
+                print(f"FAIL reopen_key run{index} {label}: exited {rc}")
+                return False, spent
+            files[label].append(path.read_bytes())
+            runs[label].append(lines)
+        spent += sum(len(data) for data in files[label])
+
+    # 1. run 1 is plaintext: byte equality, narration equality, one replay block
+    if not compare_files("reopen_key run1", files["oracle"][0], files["rust"][0]):
+        return False, spent
+    for index in (0, 1, 2):
+        if not compare_lines(f"reopen_key run{index + 1} narration", runs["oracle"][index], runs["rust"][index]):
+            return False, spent
+
+    # 2. run 2 regenerated the file: 128-byte header + the live frame sum, which
+    #    Python folds out of run 1's own bytes (40-byte rewrite + 36-byte addtl)
+    live = live_frames(files["oracle"][0])
+    live_bytes = sum(row["size"] for row in live)
+    if live_bytes != REOPEN_LIVE or [row["id"] for row in live] != [1, 3]:
+        print(f"DIFF reopen_key live set: {[(row['id'], row['size']) for row in live]} != ids [1, 3] / {REOPEN_LIVE} bytes")
+        return False, spent
+    for label in ("oracle", "rust"):
+        if len(files[label][1]) != REINDEX_HEADER + live_bytes:
+            print(
+                f"DIFF reopen_key run2 size {label}: {len(files[label][1])} != "
+                f"header {REINDEX_HEADER} + live {live_bytes}"
+            )
+            return False, spent
+        if not is_encrypted(files[label][1]):
+            print(f"DIFF reopen_key run2 {label}: the regenerated file must start with a type -3 frame")
+            return False, spent
+    if len(files["oracle"][1]) != len(files["rust"][1]):
+        print(f"DIFF reopen_key run2 size: oracle={len(files['oracle'][1])} rust={len(files['rust'][1])}")
+        return False, spent
+
+    # 3. run 3 is a no-op: init finds db_key_used_ and writes nothing at all
+    for label in ("oracle", "rust"):
+        if files[label][2] != files[label][1]:
+            print(f"DIFF reopen_key run3 {label}: reopening an encrypted file rewrote it")
+            return False, spent
+    if len(files["oracle"][2]) != len(files["rust"][2]):
+        print(f"DIFF reopen_key run3 size: oracle={len(files['oracle'][2])} rust={len(files['rust'][2])}")
+        return False, spent
+
+    # 4. replay: run 2 replays the plaintext live set unchanged (its reindex runs
+    #    after the load), run 3 replays the regenerated bytes, where the surviving
+    #    rewrite reports flags=1
+    blocks = {label: [replay_blocks(runs[label][index]) for index in (0, 1, 2)] for label, _ in sides}
+    for label in ("oracle", "rust"):
+        if any(len(block) != 1 for block in blocks[label]):
+            print(f"DIFF reopen_key {label} replay blocks: {[len(block) for block in blocks[label]]} (one per run)")
+            return False, spent
+    before = blocks["oracle"][0][0]
+    want_after = expect_after_reindex(before, REOPEN_REWRITTEN)
+    if not compare_expected("reopen_key run2 replay", before, blocks["oracle"][1][0]):
+        return False, spent
+    if not compare_expected("reopen_key run3 replay", want_after, blocks["oracle"][2][0]):
+        return False, spent
+    for index in (0, 1, 2):
+        if not compare_lines(f"reopen_key run{index + 1} replay cpp-vs-rust", blocks["oracle"][index][0], blocks["rust"][index][0]):
+            return False, spent
+
+    # 5. decoders read both sides' regenerated files and must see exactly the
+    #    folded live set of run 1, header included
+    expected_rows = [(0, SERVICE_AES_CTR_ENCRYPTION, 0, REINDEX_HEADER - MIN_SIZE)] + [
+        (row["id"], row["type"], row["flags"], len(row["data"])) for row in live
+    ]
+    for tool in (DUMP, HEAD):
+        if not Path(tool).exists():
+            print(f"MISSING {tool}")
+            return False, spent
+        label = Path(tool).stem
+        views = {}
+        for side in ("oracle", "rust"):
+            status, view, rows = decoder_view(Path(tool), files[side][1], f"reopen_key.{side}", env)
+            if status != 0:
+                detail = view[-1] if view else ""
+                print(f"DIFF reopen_key {label} exit on the {side} file: {status} last={detail[:160]!r}")
+                return False, spent
+            views[side] = (view, rows)
+        if not compare_lines(f"reopen_key {label} cpp-vs-rust", views["oracle"][0], views["rust"][0]):
+            return False, spent
+        if views["oracle"][1] != expected_rows:
+            print(f"DIFF reopen_key {label} frames: {views['oracle'][1]} != expected {expected_rows}")
+            return False, spent
+
+    # 6. key_hash recomputed from each regenerated file's own salt
+    for side in ("oracle", "rust"):
+        if check_encryption_header(f"reopen_key {side}", files[side][1], DEFAULT_KEY) is None:
+            return False, spent
+    return True, spent
+
+
+def spec4_block(args, env) -> tuple[int, int]:
+    """Both storage §4 items that this lane had never driven."""
+    spent = 0
+    for name, case in (("reindex_enc", reindex_enc_case), ("reopen_key", reopen_key_case)):
+        ok, bytes_used = case(args, env)
+        spent += bytes_used
+        if not ok:
+            print(f"FAIL {name}: see the DIFF above")
+            return -1, 0
+    return 2, spent
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cpp", default=DEFAULT_CPP)
@@ -798,6 +1272,12 @@ def main() -> int:
             f"SELFTEST ENC: cases={enc_cases} header={measurements['frame0']}B "
             f"first_diff={measurements['first_diff']} key[0]={measurements['keys'][0] if measurements['keys'] else '-'}"
         )
+
+    spec_cases, spec_bytes = spec4_block(args, env)
+    if spec_cases < 0:
+        return 1
+    cases += spec_cases
+    total_bytes += spec_bytes
 
     elapsed = time.time() - started
     print(f"PASS cases={cases} bytes={total_bytes} elapsed={elapsed:.2f}s")
