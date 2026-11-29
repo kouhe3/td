@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=80 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=81 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -181,6 +181,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T131 | 并行 slot 2（round 79）：`misc.cpp` 剩下的七个小纯函数（currency / language code / color / premium 双向 / auth codes / is_empty） | F311, F312, F314 | done（`misc_remainder_diff.py`：7 case / 138 行语料 / 262 行输出、`PASS cases=7 checks=0 lines=262`，0.20 s，`corpus md5=488aee49`；46 条手算 cell。判据事实：`MAX_AMOUNT` 是 12 个 9；`prem 0 → 7` 而 `premd 0 → 1`；`12345-67890` → **0 条**（10 位数字）；`is_empty_string` 对 `\0`/ZWSP/RTLO/BOM 都为空、截断 UTF-8 非空。RED：越界返回 0 → `premium_months line 1`） |
 | T132 | 并行 slot 1（round 80）：把 `Hints` 抽成共享文件 `rust/src/telegram_hints.rs`（hints lane 回归逐字不变），再判 `misc.cpp::search_strings_by_prefix` 的三条透出语义（限流前 total、`limit<0` 空表满 total、空 query 两态） | F316, F317, F320 | done（重构：`rust/src/telegram_hints.rs` 495 行 + `hints_probe.rs` 589 → 114 行，`lib.rs` **+2 行**；回归 `hints_diff.py` 三行**逐字不变**（`corpus md5=2c86c155… lines=160` / 43 cells / `PASS lines=156`），全量 build 0 warning。新 lane `prefix_search_diff.py`：9 case / 155 行语料 / 292 行输出、`PASS cases=9 checks=0 lines=292`，0.30 s，`corpus md5=e2b841c7`，36 条 cell。判据事实：`total` 是限流前（`limit 0 → total=3 n=0`）；`limit<0` → 空表 + 满 total；空 query `all=1` → `keys=0..N-1` 升序、`all=0` → `total=0`；空名字项登记成 `" "` ⇒ 只进空 query 与负数 total、不匹配任何非空 query。RED：把 total 换成 `keys.len()` → `limits line 5`） |
 | T133 | 并行 slot 2（round 80）：`StickerType` 纯枚举映射面（四函数、`is_custom_emoji` 优先、nullptr→Regular、三条 abort 对） | F318, F319, F321 | done（`sticker_type_diff.py`：6 case + 3 check / 29 行语料 / 38 行输出、`PASS cases=6 checks=3 lines=38`，0.67 s，`corpus md5=16b61b16`，21 条 cell。判据事实：`pair 1 1 → type=2`（custom 先判）；`api null → 0`（Regular）；类 id `Regular=56345973` / `Mask=-1765394796` / `CustomEmoji=-120752249`；打印 `Regular`/`Mask`/`CustomEmoji`；`rt` 恒等；三条 abort 对。RED：交换两个分支 → `pairs line 4`） |
+| T134 | 并行 slot 1（round 81）：收 storage SPEC §4 的两条回流项——`TQueueBinlog`/`Binlog` 的 **reindex**（明文 + `--key raw`）与**明文文件用 key 重开**（regenerate 分支） | F323, F324, F326 | planned（round 81） |
+| T135 | 并行 slot 2（round 81）：N2 ABI 密度——`tdjson_diff.py` 的 `MATCH` 表加边界 cell，零实现改动 | F325, F326 | planned（round 81） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -345,3 +347,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T132, T133, 台账, 门禁 | 预注册 round 80：slot 1 先做**前置重构**（`Hints` 搬到 `rust/src/telegram_hints.rs`，与 `emoji.rs` 同形的共享文件），再做 `search_strings_by_prefix` lane——F316（三条透出语义：`total_count` 是限流前、`limit<0` 空表+满 total、空 query 两态、空名字项不匹配任何非空 query）+ F317（判据形态 + 重构回归判据：`hints_diff.py` 的 PASS 行逐字不变）；slot 2 `StickerType`（F318/F319，`is_custom_emoji` 先判、nullptr→Regular、三条 abort 对）。plan gate 行 `round` 79 → 80。 |
 | 2026-11-29 | F316–F321 | T132, T133, 门禁, coverage-domain, 落点表 | round 80 两条 lane 落地：slot 1 先做**行为不变的前置重构**（`Hints` 搬进共享文件 `rust/src/telegram_hints.rs`，回归 `hints_diff.py` 三行逐字不变、lib.rs 只加 2 行），再判 `search_strings_by_prefix`（`PASS cases=9 checks=0 lines=292`）；slot 2 `sticker_type`（`PASS cases=6 checks=3 lines=38`，三条 abort 对）。coverage 新增「枚举映射面（四）」与 misc 节里的 `search_strings_by_prefix` 行；门禁 79 → 81。另：`rust/src/lib.rs` 被写成了 CRLF，已归一化成 LF（diff 从 40/38 回到 2/0）。 |
 | 2026-11-29 | F322 | 全部 lane, 冻结树 | round 80 的 81 项快照入库：`docs/gate-f1e12663c.json`（commit `f1e12663c`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、162 s）；冻结树补 round 80 与快照行，门禁行改「81 项 / 72 条 lane」、任务表范围改 T1–T133。 |
+| 2026-11-29 | —（预注册，无实现） | T134, T135, 台账, 门禁 | 预注册 round 81：slot 1 收 storage SPEC §4 的两条回流项——F323（reindex 触发线 `(50000,5)/(100000,4)/(300000,3)/(500000,2)`，建议用「少量大事件 + 多轮 rewrite」越线；reindex 后只含存活事件、replay 恒等；加密侧重写 `-3` 头换 salt/iv，只判 size 公式 + replay + 交叉读）+ F324（明文配 key 重开走 `do_reindex` 的 regenerate 分支，逻辑内容不变、幂等）；slot 2 N2 ABI 密度（F325，零实现改动）。plan gate 行 `round` 80 → 81。 |
