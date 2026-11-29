@@ -43,12 +43,12 @@ Not covered: the eight `find_entities` recognisers behind the error fallback, an
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fuzz_corpus
 import tdjson_diff as instrument
 
 # --- corpus -----------------------------------------------------------------
@@ -101,62 +101,51 @@ MD_ESCAPES = ["\\>", "\\*", "\\_", "\\`", "\\\\"]
 ENTRY_POINTS = ("html", "md2", "md1", "md0", "md3", "writer")
 
 
-def _pick(rng, items):
-    return items[int(rng.random() * len(items))]
-
-
-def _between(rng, low, high):
-    """A random int in [low, high], inclusive, from `rng.random()` alone."""
-    if high <= low:
-        return low
-    return low + min(int(rng.random() * (high - low + 1)), high - low)
-
-
 def _atoms(rng) -> str:
-    return "".join(_pick(rng, ATOMS) for _ in range(_between(rng, 1, 3)))
+    return "".join(fuzz_corpus.pick(rng, ATOMS) for _ in range(fuzz_corpus.between(rng, 1, 3)))
 
 
 def _html(rng, depth: int) -> str:
     parts = []
-    for _ in range(_between(rng, 1, 3)):
+    for _ in range(fuzz_corpus.between(rng, 1, 3)):
         roll = rng.random()
         if roll < 0.45 or depth >= 3:
-            parts.append(_pick(rng, ATOMS) if roll < 0.30 else _pick(rng, HTML_ENTITIES))
+            parts.append(fuzz_corpus.pick(rng, ATOMS) if roll < 0.30 else fuzz_corpus.pick(rng, HTML_ENTITIES))
         elif roll < 0.78:
-            tag = _pick(rng, HTML_INLINE)
+            tag = fuzz_corpus.pick(rng, HTML_INLINE)
             parts.append("<" + tag + ">" + _html(rng, depth + 1) + "</" + tag + ">")
         elif roll < 0.92:
-            opener, closer = _pick(rng, HTML_ATTR)
+            opener, closer = fuzz_corpus.pick(rng, HTML_ATTR)
             parts.append(opener + _html(rng, depth + 1) + closer)
         else:
-            parts.append('<pre><code class="language-' + _pick(rng, ["py", "c++", ""]) + '">')
+            parts.append('<pre><code class="language-' + fuzz_corpus.pick(rng, ["py", "c++", ""]) + '">')
             parts.append(_html(rng, depth + 1))
             parts.append("</code></pre>")
     if rng.random() < 0.14:
-        parts.append(_pick(rng, HTML_BROKEN))
+        parts.append(fuzz_corpus.pick(rng, HTML_BROKEN))
     return "".join(parts)
 
 
 def _wrapped(rng, depth: int, wraps, broken, urls) -> str:
     roll = rng.random()
     if depth >= 3 or roll < 0.42:
-        return _pick(rng, ATOMS) if roll < 0.24 else _atoms(rng)
+        return fuzz_corpus.pick(rng, ATOMS) if roll < 0.24 else _atoms(rng)
     if roll < 0.82:
-        opener, closer = _pick(rng, wraps)
+        opener, closer = fuzz_corpus.pick(rng, wraps)
         return opener + _wrapped(rng, depth + 1, wraps, broken, urls) + closer
     if roll < 0.88:
-        return "[" + _wrapped(rng, depth + 1, wraps, broken, urls) + "](" + _pick(rng, urls) + ")"
+        return "[" + _wrapped(rng, depth + 1, wraps, broken, urls) + "](" + fuzz_corpus.pick(rng, urls) + ")"
     if roll < 0.90:
         return (
             "```"
-            + _pick(rng, ["", "py", "js"])
+            + fuzz_corpus.pick(rng, ["", "py", "js"])
             + "\n"
             + _wrapped(rng, depth + 1, wraps, broken, urls)
             + "\n```"
         )
     if roll < 0.95:
         return ">" + _wrapped(rng, depth + 1, wraps, broken, urls) + "\n"
-    return _pick(rng, MD_ESCAPES) + _wrapped(rng, depth + 1, wraps, broken, urls)
+    return fuzz_corpus.pick(rng, MD_ESCAPES) + _wrapped(rng, depth + 1, wraps, broken, urls)
 
 
 def _markdown(rng, wraps, broken, urls) -> str:
@@ -164,7 +153,7 @@ def _markdown(rng, wraps, broken, urls) -> str:
     if rng.random() < 0.30:
         body = _atoms(rng) + body
     if rng.random() < 0.15:
-        body += _pick(rng, broken)
+        body += fuzz_corpus.pick(rng, broken)
     return body
 
 
@@ -191,14 +180,14 @@ def _utf16_len(text: str) -> int:
 def _writer_entities(rng, text: str):
     total = _utf16_len(text)
     entities = []
-    for _ in range(_between(rng, 1, 4)):
+    for _ in range(fuzz_corpus.between(rng, 1, 4)):
         if rng.random() < 0.10:
-            offset = _pick(rng, [-1, total + 1, total + 5])
-            length = _between(rng, 0, 3)
+            offset = fuzz_corpus.pick(rng, [-1, total + 1, total + 5])
+            length = fuzz_corpus.between(rng, 0, 3)
         else:
-            offset = _between(rng, 0, max(total, 0))
-            length = _between(rng, 0, max(total - offset, 0))
-        entities.append({"@type": "textEntity", "offset": offset, "length": length, "type": _pick(rng, ENTITY_TYPES)})
+            offset = fuzz_corpus.between(rng, 0, max(total, 0))
+            length = fuzz_corpus.between(rng, 0, max(total - offset, 0))
+        entities.append({"@type": "textEntity", "offset": offset, "length": length, "type": fuzz_corpus.pick(rng, ENTITY_TYPES)})
     return entities
 
 
@@ -254,11 +243,7 @@ def build_corpus(seed: int, rows: int):
 
 
 def corpus_md5(corpus) -> str:
-    digest = hashlib.md5()
-    for _, request in corpus:
-        digest.update(_encode(request))
-        digest.update(b"\n")
-    return digest.hexdigest()
+    return fuzz_corpus.corpus_md5(_encode(request) + b"\n" for _, request in corpus)
 
 
 # --- round trip -------------------------------------------------------------
@@ -376,20 +361,20 @@ def round_trip(cpp, rs, corpus, limit: int) -> tuple[int, int, list[str]]:
 
 
 def run_corpus(cpp, rs, corpus, label: str) -> list[str]:
+    payloads = [_encode(request) for _, request in corpus]
+    _, floor_index, mismatch = fuzz_corpus.run_differential(
+        lambda payload: instrument.run(cpp, payload),
+        lambda payload: instrument.run(rs, payload),
+        payloads,
+    )
     failures: list[str] = []
-    first = [instrument.run(cpp, _encode(request)) for _, request in corpus]
-    second = [instrument.run(cpp, _encode(request)) for _, request in corpus]
-    for index, (a, b) in enumerate(zip(first, second)):
-        if a != b:
-            failures.append(f"FLOOR unstable on {label} case {index + 1}: {_encode(corpus[index][1]).decode()[:160]}")
-            break
-    rust = [instrument.run(rs, _encode(request)) for _, request in corpus]
-    for index, (a, b) in enumerate(zip(first, rust)):
-        if a != b:
-            failures.append(f"DIFF {label} case {index + 1}: {_encode(corpus[index][1]).decode()[:160]}")
-            failures.append(f"  oracle={a}")
-            failures.append(f"  rust  ={b}")
-            break
+    if floor_index is not None:
+        failures.append(f"FLOOR unstable on {label} case {floor_index + 1}: {payloads[floor_index].decode()[:160]}")
+    if mismatch is not None:
+        index, want, got = mismatch
+        failures.append(f"DIFF {label} case {index + 1}: {payloads[index].decode()[:160]}")
+        failures.append(f"  oracle={want}")
+        failures.append(f"  rust  ={got}")
     return failures
 
 

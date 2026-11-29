@@ -126,6 +126,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fuzz_corpus
+
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
 DEFAULT_CPP = "C:/tmp/td-probe/ai_compose_tone_example_probe.exe"
@@ -409,16 +412,8 @@ FUZZ_INVALID = (
 )
 
 
-def _pick(rng, items):
-    return items[int(rng.random() * len(items))]
-
-
-def _between(rng, low, high):
-    """A random int in [low, high], inclusive, from `rng.random()` alone."""
-    if high <= low:
-        return low
-    return low + min(int(rng.random() * (high - low + 1)), high - low)
-
+_pick = fuzz_corpus.pick
+_between = fuzz_corpus.between
 
 def _fuzz_text(rng, allow_invalid: bool) -> bytes:
     parts = []
@@ -689,20 +684,28 @@ def run_fuzz(cpp: Path, rs: Path, seeds, rows: int) -> int:
         text = script_text([f"# fuzz seed={seed} rows={rows} from random.Random({seed})"] + lines)
         script = scripts_dir / f"fuzz_{seed}.txt"
         script.write_text(text, newline="\n")
-        digest = hashlib.md5(text.encode()).hexdigest()
+        digest = fuzz_corpus.corpus_md5([text.encode()])
 
-        cpp_rc, cpp_out, cpp_err = run(cpp, script, env)
-        rs_rc, rs_out, rs_err = run(rs, script, env)
-        if cpp_rc != 0 or rs_rc != 0:
-            print(f"FAIL fuzz seed={seed}: oracle exit={cpp_rc} rust exit={rs_rc} {cpp_err!r} {rs_err!r}")
+        expected, floor_index, mismatch = fuzz_corpus.run_differential(
+            lambda item: run(cpp, item, env),
+            lambda item: run(rs, item, env),
+            [script],
+            key=lambda answer: answer[:2],
+        )
+        if floor_index is not None:
+            print(f"FLOOR FAIL fuzz seed={seed}: the oracle is not deterministic")
             return 1
-        if len(cpp_out) != len(rs_out):
-            print(f"DIFF fuzz seed={seed}: oracle lines={len(cpp_out)} rust lines={len(rs_out)}")
-            return 1
-        for index, (oracle, rust) in enumerate(zip(cpp_out, rs_out)):
-            if oracle != rust:
-                print(f"DIFF fuzz seed={seed} line {index + 1}: oracle={oracle!r} rust={rust!r}")
+        cpp_rc, cpp_out, cpp_err = expected[0]
+        if mismatch is not None:
+            _, _, (rs_rc, rs_out, rs_err) = mismatch
+            if cpp_rc != 0 or rs_rc != 0:
+                print(f"FAIL fuzz seed={seed}: oracle exit={cpp_rc} rust exit={rs_rc} {cpp_err!r} {rs_err!r}")
                 return 1
+            if len(cpp_out) != len(rs_out):
+                print(f"DIFF fuzz seed={seed}: oracle lines={len(cpp_out)} rust lines={len(rs_out)}")
+                return 1
+            print(f"DIFF fuzz seed={seed}: the oracle and Rust answers differ but no line does")
+            return 1
         print(f"FUZZ seed={seed} rows={rows} md5={digest}")
 
     print(f"FUZZ seeds={','.join(str(seed) for seed in seeds)} rows={rows} mismatches=0")

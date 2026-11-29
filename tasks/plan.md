@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=91 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=92 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -397,3 +397,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T154, T155, 台账, 门禁 | 预注册 round 91：slot 1 扩充 `parse_text_entities_diff.py` 的生成器（F390：v2 链接 / 三条坏 URL / `tg-emoji` 0 与负数与非法 id / `tg-time` 坏格式与负 unix / 围栏代码块 / `\>` 转义，五类都已用手抛探针确认不 abort 且两侧相同）；slot 2 新建 `ton_amount_ttl` lane（F391：`TonAmount` 的 `1<<51` 闭区间钳位 + `MessageTtl` 的负值清零，预期 0 条 abort 对）。plan gate 行 `round` 90 → 91。 |
 | 2026-11-29 | F390–F393 | T154, T155, 门禁, coverage-domain, 落点表 | round 91：slot 1 扩充标记语料（v2 链接 / 坏 href / `tg-emoji` 0 与负数与非法 id / `tg-time` 坏格式与负 unix / 围栏块 / 转义；`--selftest` `PASS cases=150 roundtrip=29 skipped=29`；`--fuzz --seeds 1,2,3 --rows 2000` → `mismatches=0`，1.4 s；三条阳性对照全红），新增 F392——往返恒等的排除类多一条「文本不是活语法」，由两次探针反算。slot 2 新建 `ton_amount_ttl`（`PASS cases=6 checks=0 lines=106`，12 条 cell，0 条 abort 对；三条阳性对照全红，另记一条**等价变异**：下界 `<` 改 `<=` 不红，因为钳到边界值返回原值）。门禁 97 → 98。 |
 | 2026-11-29 | F393 | 全部 lane, 冻结树 | round 91 的 98 项快照入库：`docs/gate-df9cdc3a7.json`（commit `df9cdc3a7`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、252 s）；冻结树补 round 91 与快照行，门禁行改「98 项 / 89 条 lane」、任务表范围改 T1–T155。 |
+| 2026-11-29 | —（预注册，无实现） | T156, T157, 台账, 门禁 | 预注册 round 92：slot 1 把 `--fuzz` 的公共脚手架抽成 `tools/fuzz_corpus.py`（F394：`pick` / `between` / `corpus_md5` / `run_differential`，不打印不退出；验收 = 两个现有消费方的 `--selftest` 与 `--fuzz` 输出逐字相同，除 `elapsed=`）；slot 2 新建 `get_text_entities` lane 作为第三消费方（F395：`plain` / `mixed` / `boundary` 三类入口，加的是识别器的组合与 UTF-16 偏移）。plan gate 行 `round` 91 → 92。 |
