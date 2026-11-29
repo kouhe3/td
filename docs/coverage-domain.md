@@ -159,6 +159,8 @@
 | 钱包证明面：`TonWalletOwnershipProof::get_ton_wallet_ownership_proof` | measured（F367/F368/F370：6 case / 35 行语料 / 50 行输出，`PASS cases=6 checks=0`，0.16 s；22 条 cell。判据事实：分支顺序 null → 公钥 → 签名；长度严格 32/64（交叉 12 行只有 `(32,64)` 成功）；三条 400 文案逐字；`timestamp` 原样、签名 64 字节深拷贝） | 无（`BufferSlice`/`Ed25519` 本体不在范围内） |
 | AI 语气示例面：`AiComposeToneExample` | measured（F372/F373/F376：11 case / 85 行语料 / 140 行输出，`PASS cases=11 checks=0`，0.54 s；25 条 cell + 40k 行随机语料。判据事实：`is_empty` 是两段 AND；与 ToS 同一条文本管线；实体可塞且 `==` 区分同文本；实体管线（嵌套拆分 / 相邻合并 / 越界丢弃 / surrogate 断开）；35000 字节上限） | `unmeasured`：`find_entities` 的八类识别器未转写（仪器每次打印） |
 | 礼物背景面：`StarGiftBackground` | measured（F374/F375/F377：9 case / 28 行语料 / 30 行输出，`PASS cases=9 checks=0`，0.25 s；18 条 cell。判据事实：三色原样透传且不 clamp（`-1`/`INT32_MIN/MAX`/`0xFFFFFF`/`0x1000000` 全保留）、十进制打印、`==` 三字段） | `unmeasured`：默认构造与 `store/parse` 不在本语法 |
+| 排序枚举面：`ReferralProgramSortOrder` | measured（F380/F381/F383：3 case + 2 check / 13 行语料 / 12 行输出，`PASS cases=3 checks=2`，0.46 s；11 条 cell。判据事实：`Profitability=0`/`Date=1`/`Revenue=2` 单射；`nullptr` 与 Profitability 同值；类 id `-1963282585`/`-1558628083`/`1923269304`；伪造对象经 `--check forge` 与脚本 `rsoforge` 两条路 abort） | abort 的 stderr 文案不进判据 |
+| 随机语料模式（`ai_compose_tone_example --fuzz`） | measured（F379/F382：`--fuzz --seeds 1,2,3 --rows 2000` → `mismatches=0`，1.2 s；默认 7 seed × 4000 = 28,000 行 1.7 s。自检：A/A 输出 md5 相同、阳性对照（`pos += 1` 重注 round 88 bug）立刻红、`--selftest` 与门禁项数不变。每 seed 覆盖 `ace` 724–779 / `null` 332–361 / `cmp` 889–918，错误路由含非法 UTF-8 / 负 offset / 越界 / 负数长度 / surrogate 中间起终，「`U+2028` 被删且实体存活」每 seed 9–16 行） | `unmeasured`：回退扫描的八类识别器仍未转写（生成器用字符集保证不出现可识别模式） |
 
 ## 日期格式化面（`td::FormattedDate` 的 flags 位掩码）
 

@@ -2,6 +2,7 @@
 
     uv run python tools/ai_compose_tone_example_diff.py
     uv run python tools/ai_compose_tone_example_diff.py --selftest
+    uv run python tools/ai_compose_tone_example_diff.py --fuzz --seeds 1,2,3 --rows 2000
 
 The oracle is `tools/fixtures/ai_compose_tone_example_probe.cpp` over
 `libtdcore.a` (no `Td`, no actor, no clock). The face is the struct
@@ -65,6 +66,27 @@ the loop advances one unit at a time, so an entity boundary inside a surrogate
 pair is a plain 400 error (measured by `entities` rows 9 and 10) and not an
 abort. `LOG(ERROR)`'s stderr text is not part of the criteria.
 
+(d) `--fuzz [--seeds a,b,...] [--rows N]`: the deterministic random corpus,
+      in place of the fixed cases. Each seed generates one `--rows`-line script
+      from `random.Random(seed)` through `rng.random()` alone (so the bytes do
+      not depend on the interpreter version) and both probes run on it once;
+      the two outputs must agree line by line, otherwise the first
+      disagreement is printed and the exit status is 1. Between them a little
+      over half the lines are `ace` narrations over a random pair of payloads
+      and the rest are `cmp` pairs whose halves differ in exactly one place --
+      one entity's kind, offset or length, or one appended text byte -- which
+      is the only way this grammar can observe the entity *contents* instead of
+      their count. The texts mix lowercase letters, whitespace, control bytes,
+      `U+2028..U+202E`, runs of `U+200E` (the fold into `U+200C`), `U+200B`,
+      NBSP, BOM, 4-byte symbols and invalid UTF-8; the entities are drawn from
+      the six kinds with in-range, out-of-range, negative, zero and
+      million-unit offsets/lengths, nested when the text is valid UTF-8, one
+      unit inside a surrogate pair on purpose, and they land on invalid UTF-8
+      too. The texts contain no digits and none of `. @ # / $ :`, so a row
+      that takes the error fallback still has nothing for `find_entities` to
+      recognise. Defaults: the repo's fuzz baseline seeds (7, 99, 2026,
+      20261126; F088/F098) plus 1, 2, 3, and 4000 rows per seed.
+
 Measurement notes: the entity *contents* are observable only through `cmp`
 (`bold:0:2` vs `bold:0:3` vs `italic:0:2` are three unequal pairs), because the
 narration line prints entity counts, which is exactly what the returned
@@ -98,6 +120,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import random
 import subprocess
 import sys
 import time
@@ -335,6 +358,212 @@ DERIVED_CELLS = 4
 
 EXPECTED_ROWS = {name: len(rows) for name, _, rows in CASES}
 
+# --- `--fuzz`: the deterministic random corpus -----------------------------
+#
+# One `--rows`-line script per seed, generated from `random.Random(seed)`
+# through `rng.random()` alone, so the corpus is stable across runs and across
+# interpreter versions. `hex-` prefixes are not used: an empty payload is `-`
+# and everything else is bare hex.
+#
+# The texts come from an alphabet that cannot spell a pattern `find_entities`
+# recognises -- lowercase letters, whitespace and the pipeline specials -- and
+# carry no digits, so a row that takes the error fallback lands in
+# `find_entities` with nothing to find and stays measured.
+FUZZ_KINDS = ("bold", "italic", "underline", "strikethrough", "spoiler", "code")
+FUZZ_LETTERS = b"abcdefghijklmnoprstuwxyz"
+FUZZ_SPECIALS = (
+    b"\x00",  # NUL -> space, and the probe's TL payload is not sanitized
+    b"\x01",  # control -> space
+    b"\x05",
+    b"\x09",  # tab -> space
+    b"\x0b",
+    b"\x0c",
+    b"\x0f",
+    b"\x1f",
+    b"\x0a",  # newline survives
+    b" ",
+    b"\xe2\x80\xa8",  # U+2028, deleted (the round-88 `pos += 3`)
+    b"\xe2\x80\xa9",  # U+2029
+    b"\xe2\x80\xac",  # U+202C
+    b"\xe2\x80\xae",  # U+202E
+    b"\xe2\x80\x8b",  # U+200B, stripped by `is_empty_string`
+    b"\xc2\xa0",  # NBSP, stripped by `is_empty_string`
+    b"\xef\xbb\xbf",  # BOM
+    b"\xf0\x9f\x98\x80",  # 4-byte symbol (one surrogate pair)
+    b"\xf0\x9f\x8e\xa9",  # 4-byte symbol
+    b"\xcc\xb3",  # U+0333, deleted (the round-88 `pos += 2`)
+    b"\xcc\xbf",  # U+033F
+    b"\xcc\x8a",  # U+030A -- the byte pair the deletion range names
+    b"\xcc\xb4",  # U+0334, inside U+0333..U+034A but kept: not deleted
+    b"\xcc\xba",  # U+033A
+    b"\xcd\x8a",  # U+034A itself, kept
+)
+FUZZ_INVALID = (
+    b"\xff",  # never a UTF-8 byte
+    b"\xfe",
+    b"\x80",  # lone continuation
+    b"\xc3",  # truncated 2-byte lead
+    b"\xe4\xbd",  # truncated 3-byte lead
+    b"\xed\xa0\x80",  # a surrogate encoded as UTF-8
+    b"\xf0\x9f",  # truncated 4-byte lead
+)
+
+
+def _pick(rng, items):
+    return items[int(rng.random() * len(items))]
+
+
+def _between(rng, low, high):
+    """A random int in [low, high], inclusive, from `rng.random()` alone."""
+    if high <= low:
+        return low
+    return low + min(int(rng.random() * (high - low + 1)), high - low)
+
+
+def _fuzz_text(rng, allow_invalid: bool) -> bytes:
+    parts = []
+    for _ in range(_between(rng, 0, 7)):
+        kind = rng.random()
+        if kind < 0.30:
+            parts.append(bytes(_pick(rng, FUZZ_LETTERS) for _ in range(_between(rng, 1, 4))))
+        elif kind < 0.52:
+            parts.append(_pick(rng, FUZZ_SPECIALS))
+        elif kind < 0.60:
+            parts.append(b"\xe2\x80\x8e" * _between(rng, 2, 4))  # a U+200E run
+        elif kind < 0.68:
+            parts.append(b"\r" * _between(rng, 1, 2))  # dropped, then trimmed
+        elif kind < 0.76:
+            parts.append(b" " * _between(rng, 1, 3))
+        elif kind < 0.86:
+            parts.append(_pick(rng, FUZZ_SPECIALS))
+        elif allow_invalid and kind < 0.96:
+            parts.append(_pick(rng, FUZZ_INVALID))
+        else:
+            parts.append(bytes(_pick(rng, FUZZ_LETTERS) for _ in range(1)))
+    text = b"".join(parts)
+    if rng.random() < 0.30:
+        text = b" " * _between(rng, 1, 2) + text
+    if rng.random() < 0.30:
+        text += b" " * _between(rng, 1, 2)
+    return text
+
+
+def _utf16_layout(text: bytes):
+    """(code-point boundaries, surrogate-pair boundaries) in UTF-16 units.
+
+    The first list holds every code-point start plus the end; the second holds
+    the start of every 4-byte symbol. Invalid UTF-8 has no layout at all, so it
+    gets `None` and an empty list.
+    """
+    try:
+        decoded = text.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, []
+    bounds = [0]
+    pairs = []
+    for char in decoded:
+        width = 2 if ord(char) > 0xFFFF else 1
+        if width == 2:
+            pairs.append(bounds[-1])
+        bounds.append(bounds[-1] + width)
+    return bounds, pairs
+
+
+def _fuzz_entities(rng, text: bytes):
+    bounds, pairs = _utf16_layout(text)
+    if rng.random() < 0.30:
+        return []
+    entities = []
+    for _ in range(_between(rng, 1, 3)):
+        if bounds is not None and len(bounds) > 1 and rng.random() < 0.72:
+            # aligned with code-point starts: valid unless a deleted character
+            # moves the boundary off a code point, which the loop reports
+            begin = _between(rng, 0, len(bounds) - 2)
+            end = _between(rng, begin + 1, len(bounds) - 1)
+            entities.append((_pick(rng, FUZZ_KINDS), bounds[begin], bounds[end] - bounds[begin]))
+        elif pairs and rng.random() < 0.40:
+            # one unit inside a surrogate pair: the 400 the loop reports when a
+            # boundary is not a code-point start
+            start = _pick(rng, pairs)
+            if rng.random() < 0.5:
+                entities.append((_pick(rng, FUZZ_KINDS), start, 1))  # ends mid-pair
+            else:
+                entities.append((_pick(rng, FUZZ_KINDS), start + 1, _between(rng, 1, 2)))
+        else:
+            limit = 0 if bounds is None else bounds[-1]
+            offset = _between(rng, -3, limit + 3)
+            if rng.random() < 0.08:
+                length = _pick(rng, (-1, 0, 1000000, 1000001))  # the bounds check
+            else:
+                length = _between(rng, -1, limit + 4)
+            entities.append((_pick(rng, FUZZ_KINDS), offset, length))
+    if bounds is not None and len(entities) > 1 and rng.random() < 0.5:
+        # nest (or abut) the second entity inside the first, so the slow path
+        # has something to split or merge
+        _kind, offset, length = entities[0]
+        begin = offset + _between(rng, 0, max(0, length // 2))
+        entities[1] = (_pick(rng, FUZZ_KINDS), begin, _between(rng, 1, offset + length - begin))
+    return entities
+
+
+def _hex(text: bytes) -> str:
+    return text.hex() if text else "-"
+
+
+def _entity_spec(entities) -> str:
+    return ",".join(f"{kind}:{offset}:{length}" for kind, offset, length in entities) or "-"
+
+
+def _mutate_text(rng, text: bytes) -> bytes:
+    return text + _pick(rng, (b"a", b"\x00", b"\xe2\x80\xa8", b"\x80", b"\xcc\xb3"))
+
+
+def _mutate_entities(rng, entities):
+    if not entities:
+        return [(_pick(rng, FUZZ_KINDS), _between(rng, 0, 3), _between(rng, 1, 3))]
+    mutated = list(entities)
+    index = _between(rng, 0, len(mutated) - 1)
+    kind, offset, length = mutated[index]
+    field = _between(rng, 0, 2)
+    if field == 0:
+        kind = _pick(rng, tuple(other for other in FUZZ_KINDS if other != kind))
+    elif field == 1:
+        offset += _pick(rng, (-1, 1))
+    else:
+        length += _pick(rng, (-1, 1))
+    mutated[index] = (kind, offset, length)
+    return mutated
+
+
+def _fuzz_line(rng) -> str:
+    source = _fuzz_text(rng, True)
+    source_entities = _fuzz_entities(rng, source)
+    if rng.random() < 0.35:
+        result, result_entities = b"", []
+    else:
+        result = _fuzz_text(rng, True)
+        result_entities = _fuzz_entities(rng, result)
+    if rng.random() < 0.55:
+        return ace(_hex(source), _entity_spec(source_entities), _hex(result), _entity_spec(result_entities))
+    # `cmp`: the same case with exactly one field perturbed, so the eq bit
+    # answers "did the pipeline keep this entity's kind/offset/length?".
+    fields = [source, source_entities, result, result_entities]
+    which = _between(rng, 0, 3)
+    if which % 2 == 0:
+        fields[which] = _mutate_text(rng, fields[which])
+    else:
+        fields[which] = _mutate_entities(rng, fields[which])
+    return cmp(
+        _hex(source),
+        _entity_spec(source_entities),
+        _hex(result),
+        _entity_spec(result_entities),
+        _hex(fields[0]),
+        _entity_spec(fields[1]),
+        _hex(fields[2]),
+        _entity_spec(fields[3]),
+    )
+
 
 def script_text(lines) -> str:
     return "\n".join(lines) + "\n"
@@ -438,17 +667,74 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
     return ok
 
 
+def run_fuzz(cpp: Path, rs: Path, seeds, rows: int) -> int:
+    env = dict(os.environ)
+    env["PATH"] = MSYS_BIN + ";" + env.get("PATH", "")
+
+    print(
+        "unmeasured find_entities: the error fallback's scan is not mirrored, so a recognisable pattern paired "
+        "with a rejected entity would surface as a fent/tent mismatch; the fuzz texts keep that fallback "
+        "recogniser-free by construction (letters, whitespace and pipeline specials only -- no digits, none of "
+        "`. @ # / $ :`)"
+    )
+
+    scripts_dir = WORK / "scripts"
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    for stale in scripts_dir.glob("fuzz_*.txt"):
+        stale.unlink()
+
+    for seed in seeds:
+        rng = random.Random(seed)
+        lines = [_fuzz_line(rng) for _ in range(rows)]
+        text = script_text([f"# fuzz seed={seed} rows={rows} from random.Random({seed})"] + lines)
+        script = scripts_dir / f"fuzz_{seed}.txt"
+        script.write_text(text, newline="\n")
+        digest = hashlib.md5(text.encode()).hexdigest()
+
+        cpp_rc, cpp_out, cpp_err = run(cpp, script, env)
+        rs_rc, rs_out, rs_err = run(rs, script, env)
+        if cpp_rc != 0 or rs_rc != 0:
+            print(f"FAIL fuzz seed={seed}: oracle exit={cpp_rc} rust exit={rs_rc} {cpp_err!r} {rs_err!r}")
+            return 1
+        if len(cpp_out) != len(rs_out):
+            print(f"DIFF fuzz seed={seed}: oracle lines={len(cpp_out)} rust lines={len(rs_out)}")
+            return 1
+        for index, (oracle, rust) in enumerate(zip(cpp_out, rs_out)):
+            if oracle != rust:
+                print(f"DIFF fuzz seed={seed} line {index + 1}: oracle={oracle!r} rust={rust!r}")
+                return 1
+        print(f"FUZZ seed={seed} rows={rows} md5={digest}")
+
+    print(f"FUZZ seeds={','.join(str(seed) for seed in seeds)} rows={rows} mismatches=0")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cpp", default=DEFAULT_CPP)
     parser.add_argument("--rs", default=str(DEFAULT_RS))
     parser.add_argument("--selftest", action="store_true")
+    parser.add_argument("--fuzz", action="store_true",
+                        help="run the deterministic random corpus instead of the fixed cases")
+    parser.add_argument("--seeds", default="7,99,2026,20261126,1,2,3", help="comma-separated fuzz seeds")
+    parser.add_argument("--rows", type=int, default=4000, help="generated script lines per fuzz seed")
     args = parser.parse_args()
 
     for path in (args.cpp, args.rs):
         if not Path(path).exists():
             print(f"MISSING {path}")
             return 2
+
+    if args.fuzz:
+        try:
+            seeds = [int(seed) for seed in args.seeds.split(",") if seed.strip()]
+        except ValueError:
+            print(f"FAIL --seeds must be comma-separated integers, got {args.seeds!r}")
+            return 2
+        if not seeds or args.rows <= 0:
+            print("FAIL --fuzz needs at least one seed in --seeds and --rows > 0")
+            return 2
+        return run_fuzz(Path(args.cpp), Path(args.rs), seeds, args.rows)
 
     text = script_text([f"# {name}" for name, _, _ in CASES] + [line for _, body, _ in CASES for line in body])
     digest = hashlib.md5(text.encode()).hexdigest()
