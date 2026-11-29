@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 423（3.7%） |
+| 已判（上界） | 435（3.8%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9193（4.2%） |
+| 已判定义行数（上界） | 9306（4.2%） |
 
 ## 已判过的文件
 
@@ -45,6 +45,7 @@
 | `tdutils/td/utils/base64.cpp` | 15 | 12 | 80.0% |
 | `td/mtproto/Handshake.cpp` | 13 | 5 | 38.5% |
 | `td/mtproto/Transport.cpp` | 13 | 2 | 15.4% |
+| `td/telegram/JsonValue.cpp` | 13 | 7 | 53.8% |
 | `td/telegram/NotificationSound.cpp` | 13 | 13 | 100.0% |
 | `td/telegram/Usernames.cpp` | 13 | 13 | 100.0% |
 | `tdutils/td/utils/Hints.cpp` | 13 | 11 | 84.6% |
@@ -62,6 +63,7 @@
 | `td/telegram/net/PublicRsaKeySharedCdn.cpp` | 8 | 7 | 87.5% |
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
 | `td/mtproto/RSA.cpp` | 7 | 7 | 100.0% |
+| `td/telegram/Birthdate.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/DisallowedGiftsSettings.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/td_json_client.cpp` | 5 | 5 | 100.0% |
 | `td/mtproto/TlsInit.cpp` | 4 | 1 | 25.0% |
@@ -173,6 +175,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 357 个 | | |
+| … 另有 355 个 | | |
 
-未判文件共 437 个；已判文件 70 个。
+未判文件共 435 个；已判文件 72 个。
