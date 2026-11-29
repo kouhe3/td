@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=78 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=79 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -177,6 +177,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T127 | 结清 F288 的 unmeasured：把 `rust/src/emoji.rs` 接回 `ReactionType::remove_emoji_selectors`，打开 `get_hash`/`get_reaction_types_hash` 的 emoji 分支；语料加 VS16 / Fitzpatrick / ZWJ 三种 emoji 的 hash 与 vechash | F298–F300 | done（`reaction_type_diff.py`：10 case + 3 check / 语料 88 行 / 输出 156 行、`PASS cases=10 checks=3 lines=156`，1.2 s，`corpus md5=77c96bf7`；新增 `emoji_hash` 八行 + **8 条 `hashlib` 反算 cell**。判据事实：`hash(👍+VS16) == hash(👍) == 150215612170160887`、Fitzpatrick 与 ZWJ 独立、`vechash` 的 int32 符号扩展与 custom 高低段混用一致。RED：恒等 → `emoji_hash line 2` 红；高低段对调 → `vectors line 5` 红。F288 的 unmeasured 关闭） |
 | T128 | 并行 slot 1（N1 续）：`td::StickerFormat` 纯枚举映射面——九个函数（td_api ↔ 枚举、mime、带点扩展名、`PhotoFormat`、两个 bool、大小表、打印），九条 abort 对 | F302, F303, F306 | done（`sticker_format_diff.py`：6 case + 9 check / 66 行语料 / 120 行输出、`PASS cases=6 checks=9 lines=120`，1.7 s，`corpus md5=1b80886b`；26 条字面 cell + 3 条派生断言。两条预注册预测全中：带点扩展名 vs `by_extension` 收不带点 ⇒ `rt` 恒 Unknown；`object(Unknown)` 的 id 是 `stickerFormatWebp`。RED：`.webp` → `webp` 直接红在 `formats line 2`。`Mask` 在大小表里与 `Regular` 同值） |
 | T129 | 并行 slot 2（N1 续）：`td::UserPrivacySetting` 纯枚举映射面——四张 14 行映射、td_api 往返、wire / input 两套 id、nullptr 的 400 文案，两条 abort 对 | F304, F305, F307 | done（`user_privacy_setting_diff.py`：5 case + 2 check / 52 行语料 / 86 行输出、`PASS cases=5 checks=2 lines=86`，0.5 s，`corpus md5=923c2391`；34 条手算 cell，含 3 条结构断言（表形 14×3 / 每表唯一 / 同行 wire≠input）。td_api 往返 14/14 恒等；wire 与 input 是两套 id；nullptr 是 `400` + 原文。RED：对调前两条 td_api id → `td line 1` 红，且 `wireid` 跟着错（证明 `td` 行是两段映射的组合）） |
+| T130 | 并行 slot 1（round 79）：`misc.cpp` 的 `get_emoji_fingerprint` / `get_emoji_fingerprints`——333 项 emoji 表的掩码与取模、32 字节大端四元组 | F309, F310 | planned（round 79） |
+| T131 | 并行 slot 2（round 79）：`misc.cpp` 剩下的七个小纯函数（currency / language code / color / premium 双向 / auth codes / is_empty） | F311, F312 | planned（round 79） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -335,3 +337,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（并行门） | T128, T129, 落点表 | 并行门（§1）逐项：控制面命令 ABI 冻结（script stdin + `--check` + `PASS` 行，与 20 条既有 lane 同形）、状态 digest = 两侧 stdout 逐行、仪器四件事在模板文件头齐备、lane 表落 `local://lanes.md`、隔离命名空间 = `work/sticker_format` 与 `work/user_privacy_setting` 两个目录 + 各自 exe / bin 名。共享写点三个（facts / plan / coverage-domain）与 SPEC 留主会话。 | 
 | 2026-11-29 | F302–F307 | T128, T129, 门禁, coverage-domain, SPEC | round 78 两条并行 lane 同时落地（第一次在**同一轮开两条新增 lane**，此前 round 72 是「扩现有 lane + 新 lane」）：`sticker_format`（9 个函数 / 九条 abort 对 / `PASS cases=6 checks=9 lines=120`）与 `user_privacy_setting`（四张 14 行映射 / 两条 abort 对 / `PASS cases=5 checks=2 lines=86`）。两 lane 文件集不相交，`verify.py` 一行未改，门禁 75 → 77（自动发现两条 `_diff.py`）。 |
 | 2026-11-29 | F308 | 全部 lane, 冻结树, 落点表 | round 78 的 77 项快照入库：`docs/gate-555081964.json`（commit `555081964`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、152 s）；`docs/agents/face-spaghetti.md` 的门禁行改成「77 项 = build + fuzz + 七个生成器 + 68 条 lane」、任务表范围改成 T1–T129，并**回填 round 73–77 的轮次行与五条快照行**（plan 变更记录早前声称补过，文件内实际缺失——漂移勘误，不占新 fact）。 |
+| 2026-11-29 | —（预注册，无实现） | T130, T131, 台账, 门禁 | 预注册 round 79 的两条并行 lane（同属 `td/telegram/misc.cpp`，函数不重叠）：F309（`get_emoji_fingerprint`：表长 333、掩掉 bit63、回绕）+ F310（判据形态：333 行全扫 + Python 独立解码 `u8""` 转义反算整表）、F311（七个小组：currency 端点 / language code / color / premium 双向含越界返回 7 / auth codes 的连字符与多跳一位 / is_empty）+ F312（六组 narration + 手算 cell；`search_strings_by_prefix` 因是 `Hints` 薄包装缓做）。plan gate 行 `round` 78 → 79。 |
