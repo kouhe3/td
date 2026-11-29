@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=83 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=84 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -187,6 +187,8 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | T137 | 并行 slot 2（round 82）：`ConnectionState` 纯枚举映射面（五态 + 两个非法臂） | F332, F333, F335 | done（`connection_state_diff.py`：3 case + 2 check / 20 行语料 / 26 行输出、`PASS cases=3 checks=2 lines=26`，0.39 s，`corpus md5=0ceb5631`，15 条 cell。五态类 id `1695405912 / -93187239 / -1298400670 / -188104009 / 48608492`，`update=1469292078`；`Empty=5` 走 UNREACHABLE、6 走 LOG(FATAL)。RED：对调 `Connecting`/`Updating` 的 id → `states line 3`） |
 | T138 | 并行 slot 1（round 83）：`PeerColor` 构造函数的五条路径（null / 非 peerColor 对象 / 掩码缺失 / color 无效 / emoji 非零），钉两个 id 的「只有下界/零界」语义 | F337, F338, F341 | done（`peer_color_diff.py`：7 case / 34 行语料 / 46 行输出、`PASS cases=7 checks=0 lines=46`，0.20 s，26 条 cell。判据事实：accent 只有下界（`7` 与 `INT32_MAX` 都有效）、emoji 只判非零（`-1`/`INT64_MIN` 保留）、构造器不看 `BACKGROUND_EMOJI_ID_MASK`。**勘误 F338**：`peerColor::COLOR_MASK` 是 **1**，不是 134217728（那是 `dialogFilter` 的）） |
 | T139 | 并行 slot 2（round 83）：`VerificationStatus` 的 `get_verification_status_object`（四入参全假 → nullptr；`custom_emoji_id != 0` 即「有」） | F339, F340, F342 | done（`verification_status_diff.py`：6 case / 53 行语料 / 86 行输出、`PASS cases=6 checks=0 selftest=15 lines=86`，0.17 s。null 臂只有 `(false,false,false,0)` 一条；`emoji=-1`/`INT64_MIN`/`INT64_MAX` 原样写进 `custom_emoji_id`；类 id `988193164`） |
+| T140 | 并行 slot 1（round 84）：`InputGroupCallId` 的值语义（`==` 只比 id 而 `is_identical` 比两字段、`is_valid` 只判 id 非零、打印不含 access_hash）+ 对象构造器的两条路径与一条 abort | F344, F345 | planned（round 84） |
+| T141 | 并行 slot 2（round 84）：`SentEmailCode` 的构造器范围检查（`[0,100)`）与 `is_empty`（只看 pattern） | F346, F347 | planned（round 84） |
 
 ## 下一步（2026-11-28，round 66 收口后）
 
@@ -361,3 +363,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T138, T139, 台账, 门禁 | 预注册 round 83：两条 `td/telegram` 小纯面——`PeerColor`（F337：五条路径 + `AccentColorId::is_valid` 只有下界、`CustomEmojiId::is_valid` 只判非零；F338：判据形态与无 abort）与 `VerificationStatus`（F339：全假 → nullptr、`!= 0` 即「有」；F340：16 组 bool + emoji 边界）。两条都可复制 `connection_state` lane 的模板。plan gate 行 `round` 82 → 83。 |
 | 2026-11-29 | F337–F342 | T138, T139, 门禁, coverage-domain, 落点表 | round 83 两条小纯面：slot 1 `PeerColor`（`PASS cases=7 checks=0 lines=46`，26 条 cell；**勘误 F338**：`peerColor::COLOR_MASK` 是 **1** 不是 134217728；accent 只有下界、emoji 只判非零、构造器从不看 `BACKGROUND_EMOJI_ID_MASK`）；slot 2 `VerificationStatus`（`PASS cases=6 checks=0 selftest=15 lines=86`；null 臂只有全假一条、负数 emoji 原样保留）。门禁 82 → 84。 |
 | 2026-11-29 | F343 | 全部 lane, 冻结树 | round 83 的 84 项快照入库：`docs/gate-a180e67ea.json`（commit `a180e67ea`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、162 s）；冻结树补 round 83 与快照行，门禁行改「84 项 / 75 条 lane」、任务表范围改 T1–T139。 |
+| 2026-11-29 | —（预注册，无实现） | T140, T141, 台账, 门禁 | 预注册 round 84：两条小纯面——`InputGroupCallId`（F344：`==` 只比 group_call_id 而 `is_identical` 比两字段、打印不含 access_hash、对象构造器的 null CHECK 与错类 LOG；F345 判据形态）与 `SentEmailCode`（F346：长度窗口 `[0,100)`、`is_empty` 只看 pattern；F347 判据形态）。plan gate 行 `round` 83 → 84。 |
