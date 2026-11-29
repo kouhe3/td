@@ -162,6 +162,13 @@
 |---|---|---|
 | `td::is_emoji` / `find_emojis` / `get_fitzpatrick_modifier` / `remove_fitzpatrick_modifier` / `remove_emoji_modifiers` / `remove_emoji_selectors` | measured（F292–F296：5 case / 语料 2434 行（2370 项全表 + 64 边界）/ 输出 4858 行，`PASS cases=5 lines=4858`，0.3 s；判据 = **判定**（`is_emoji` 布尔）+ **结构**（`find_emojis` 的 slice 列表）+ **逐字节**（四个变换）+ FLOOR + 19 条手算 cell。判据事实：表项无 ZWJ 且「基础 + 末尾 VS16」也不在表里，`is_emoji` = 剥一个末尾 VS16 + 按 `U+200D` 拆分逐段判；`is_emoji` 只在前 32 字节找第一个 `0xE2`；`remove_emoji_modifiers(.., false)` 保留 VS16） | `is_emoji_element` 的「两个连续 VS16 拒绝」在当前表下等价（F296）；`remove_emoji_selectors` 结尾的 `CHECK(is_emoji(str))` 不可达 |
 
+## 杂项纯函数面（`td/telegram/misc.cpp`）
+
+| 项 | 状态 | blocker / 回流条件 |
+|---|---|---|
+| `get_emoji_fingerprint` / `get_emoji_fingerprints`（333 项表的 `& 0x7FFF…` 掩码与取模、32 字节按 4 个大端 `uint64` 解包） | measured（F309/F310/F313：4 case / 361 行语料 / 738 行输出，`PASS cases=4 checks=0`，0.16 s；361 条 cell，其中 **333 行由 Python 独立解码 `misc.cpp` 的 `u8""` 转义反算**，不抄 oracle。判据事实：表长 333、`333→0`、`666→0`、`1000→1`、符号位被掩掉、`0xFFFF…` 落 79、`fps` 全 FF 也落 79） | 短于/长于 32 字节的 buffer（函数不校验长度，UB，无 oracle 答案）；`get_emoji_fingerprint` 单数在 `misc.h` 无声明（探针手工重声明后链 `libtdcore.a` 的非 static 定义） |
+| `misc.cpp` 剩余七个小纯函数（`check_currency_amount` / `validate_bot_language_code` / `is_valid_color` / `get_premium_duration_month_count` / `get_premium_duration_day_count` / `find_authentication_codes` / `is_empty_string`） | measured（F311/F312/F314：7 case / 138 行语料 / 262 行输出，`PASS cases=7 checks=0`，0.20 s；46 条手算 cell。判据事实：`MAX_AMOUNT` 是 12 个 9、premium 双向不对称（`prem 0 → 7`、`premd 0 → 1`）、越界都回 7 天、auth code 按数字个数 5..7（`12345-67890` 是 10 位 → 不收）、`is_empty_string` 视 `\0`/ZWSP/RTLO/BOM 为空格且截断 UTF-8 非空） | `strip_rtlo=true`（`is_empty_string` 不可达）、`utf8_truncate` 的截断分支（`max_length` 恒等于原长，不可观察）、`search_strings_by_prefix`（`Hints` 的薄包装，回流条件 = `Hints` 抽成共享 Rust 模块） |
+
 ## 协议面与 RPC 面
 
 | 项 | 状态 | 判据形态 |
