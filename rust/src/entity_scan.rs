@@ -228,7 +228,7 @@ pub(crate) fn find_cashtags(chars: &[char], out: &mut Vec<(usize, usize, Kind)>)
                 j = k;
             }
         }
-        if j < chars.len() && is_hashtag_letter(chars[j]) {
+        if j < chars.len() && (is_hashtag_letter(chars[j]) || chars[j] == '$') {
             i = j.max(i + 1);
             continue;
         }

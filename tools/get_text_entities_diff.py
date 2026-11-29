@@ -46,13 +46,14 @@ ENTRY_POINTS = ("plain", "mixed", "boundary")
 
 NEUTRAL = ["a", "ab", "abc", "abc def", "\U0001F600", "\u4f60", "x-y", ".", " ", "  ", "\n"]
 
-HOSTS = ["e.com", "example.org", "a.net", "b.io"]
+HOSTS = ["e.com", "example.org", "a.net", "b.io", "e.co", "e.museum", "e.ru", "e.zz"]
+HOST_NEAR_MISSES = ["not.a.tld", "e.e", "..e.com", "e.com.", "www.", "www.e", "https://", "http://"]
 USERS = ["abcd", "abcde", "a", "ab", "abc", "x" * 20, "a_b", "A1"]
 HASHTAGS = ["tag", "abc", "a", "\u6807\u7b7e", "x" * 40]
-CASHTAGS = ["USD", "BTC", "usd", "ABCDEFGH"]
+CASHTAGS = ["USD", "BTC", "A", "1INCH", "ABCDEFGH", "usd", "Usd", "ABCDEFGHI"]
 COMMANDS = ["start", "a", "b_c", "1", "start@bot", "x" * 40]
 CARDS = ["4111111111111111", "5555555555554444", "4276380012345678", "4111111111111112"]
-TIMES = ["01:23", "0:00", "99:99", "1:2"]
+TIMES = ["01:23", "0:00", "99:99", "1:2", "1:59", "1:60", "12:34:56", "1:2:3", "1234:56", "12345:56", "-1:23"]
 TONS = [
     "EQAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHx2j",
     "UQAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eH0Bm",
@@ -81,11 +82,43 @@ def _url(rng):
         return "https://" + fuzz_corpus.pick(rng, HOSTS) + fuzz_corpus.pick(rng, ["", "/", "/p", "/p?q=1", "/" + "x" * 30])
     if roll < 0.75:
         return "www." + fuzz_corpus.pick(rng, HOSTS)
-    return "tg://resolve?domain=" + fuzz_corpus.pick(rng, ["durov", "a", "x" * 20])
+    return fuzz_corpus.pick(
+        rng,
+        [
+            "tg://resolve?domain=durov",
+            "tg://resolve?domain=a",
+            "tg://user?id=1",
+            "tg://join?invite=abc",
+            "tg://a",
+            "tg://",
+            "tg://?",
+        ],
+    )
 
 
 def _email(rng):
+    if rng.random() < 0.30:
+        return fuzz_corpus.pick(rng, ["a@b", "@b.com", "a@b.c", "a@@b.com"])
     return fuzz_corpus.pick(rng, ["a", "user", "a.b", "x" * 20]) + "@" + fuzz_corpus.pick(rng, HOSTS)
+
+
+def _phone(rng):
+    """Phone-shaped text: `getTextEntities` produces no phone entity (probed)."""
+    return fuzz_corpus.pick(
+        rng, ["+12345678901", "+44 20 7946 0958", "+7 999 123-45-67", "+12", "tel:+12345678901"]
+    )
+
+
+def _adjacent(rng):
+    """Two triggers glued together: the trailing-character rule decides who wins."""
+    return fuzz_corpus.pick(
+        rng,
+        ["@#abcd", "#@abcd", "$#x", "#$x", "@$x", "/@x", "#/x", "$USD$EUR", "$USD$x", "@abcd@efgh", "#abcd#efgh"],
+    )
+
+
+def _bare_host(rng):
+    return fuzz_corpus.pick(rng, HOST_NEAR_MISSES)
 
 
 def _card(rng):
@@ -100,7 +133,20 @@ def _ton(rng):
     return fuzz_corpus.pick(rng, TONS)
 
 
-RECOGNISERS = [_mention, _hashtag, _cashtag, _command, _url, _email, _card, _time, _ton]
+RECOGNISERS = [
+    _mention,
+    _hashtag,
+    _cashtag,
+    _command,
+    _url,
+    _email,
+    _card,
+    _time,
+    _ton,
+    _phone,
+    _adjacent,
+    _bare_host,
+]
 
 
 def _request(text: str):

@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=92 | status=running | date=2026-11-29
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=93 | status=running | date=2026-11-29
 
 ## 范围
 
@@ -400,3 +400,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-29 | —（预注册，无实现） | T156, T157, 台账, 门禁 | 预注册 round 92：slot 1 把 `--fuzz` 的公共脚手架抽成 `tools/fuzz_corpus.py`（F394：`pick` / `between` / `corpus_md5` / `run_differential`，不打印不退出；验收 = 两个现有消费方的 `--selftest` 与 `--fuzz` 输出逐字相同，除 `elapsed=`）；slot 2 新建 `get_text_entities` lane 作为第三消费方（F395：`plain` / `mixed` / `boundary` 三类入口，加的是识别器的组合与 UTF-16 偏移）。plan gate 行 `round` 91 → 92。 |
 | 2026-11-29 | F394–F397 | T156, T157, 门禁, coverage-domain, 落点表 | round 92：slot 1 抽 `tools/fuzz_corpus.py`（`pick`/`between`/`corpus_md5`/`run_differential`），两个现有 `--fuzz` 改为 import；验收 = 重构前后输出逐字相同（`parse_text_entities` 零差异、`ai_compose_tone_example` 只差 `elapsed=`），并发现它的 `--fuzz` 此前没有 A/A（F396 已补）。slot 2 新建 `get_text_entities` lane 作为第三消费方（`PASS cases=150 plain=31+0 mixed=83+49 boundary=36+28`，`--fuzz` 6000 case `mismatches=0`，三条阳性对照全红）。门禁 98 → 99。 |
 | 2026-11-29 | F397 | 全部 lane, 冻结树 | round 92 的 99 项快照入库：`docs/gate-2ffda6701.json`（commit `2ffda6701`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、375 s）；冻结树补 round 92 与快照行，门禁行改「99 项 / 90 条 lane」、任务表范围改 T1–T157。 |
+| 2026-11-29 | —（预注册，无实现） | T158, T159, 台账, 门禁 | 预注册 round 93：slot 1 给 `get_text_entities` 加密度（F398：TLD/host、`tg://` 六形态、cashtag 近失、**两个触发字符紧贴**、电话形状与时间戳边界；手抛 39 条探针里抓到一条真实分歧 `$USD$EUR`）；slot 2 新建 `forum_topic_icon` lane（F399：`& 0xFFFFFF` 掩码 + 幂等编辑的返回值 + 两种打印形态）。plan gate 行 `round` 92 → 93。 |
