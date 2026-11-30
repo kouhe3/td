@@ -1,5 +1,5 @@
-// Oracle for `td/telegram/TopDialogCategory.{h,cpp}` and
-// `td/telegram/NotificationGroupType.{h,cpp}`, driven by a script:
+// Oracle for `td/telegram/TopDialogCategory.cpp` and
+// `td/telegram/NotificationGroupType.cpp`, driven by a script:
 //
 //   top_dialog_category_probe <script.txt>
 //   top_dialog_category_probe --check <case>   one fixed case per process:

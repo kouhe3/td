@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 531（4.6%） |
+| 已判（上界） | 535（4.7%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 10569（4.8%） |
+| 已判定义行数（上界） | 10626（4.8%） |
 
 ## 已判过的文件
 
@@ -81,6 +81,7 @@
 | `td/telegram/BusinessChatLink.cpp` | 4 | 4 | 100.0% |
 | `td/telegram/BusinessConnectedBot.cpp` | 4 | 2 | 50.0% |
 | `td/telegram/FactCheck.cpp` | 4 | 4 | 100.0% |
+| `td/telegram/NotificationGroupType.cpp` | 4 | 4 | 100.0% |
 | `td/telegram/TopDialogCategory.cpp` | 4 | 4 | 100.0% |
 | `tdutils/td/utils/PathView.cpp` | 4 | 4 | 100.0% |
 | `tdutils/td/utils/unicode.cpp` | 4 | 4 | 100.0% |
@@ -191,6 +192,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 339 个 | | |
+| … 另有 338 个 | | |
 
-未判文件共 419 个；已判文件 88 个。
+未判文件共 418 个；已判文件 89 个。
