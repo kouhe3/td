@@ -1,4 +1,4 @@
-// Oracle for `td/telegram/UserPrivacySetting.{h,cpp}` (14-value Type + Size,
+// Oracle for `td/telegram/UserPrivacySetting.cpp` (14-value Type + Size,
 // four switch tables), driven by a script:
 //
 //   user_privacy_setting_probe <script.txt>

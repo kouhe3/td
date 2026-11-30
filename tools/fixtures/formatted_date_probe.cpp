@@ -1,5 +1,5 @@
-// Oracle for td::FormattedDate (td/telegram/FormattedDate.{h,cpp,hpp}) driven by
-// a script. No Td, no actor, no clock: the whole surface is flags arithmetic.
+// Oracle for `td::FormattedDate` (`td/telegram/FormattedDate.cpp`, plus the
+// inline header pieces) driven by a script. No Td, no actor, no clock: the whole surface is flags arithmetic.
 //
 //   formatted_date_probe <script.txt>
 //

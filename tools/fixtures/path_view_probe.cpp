@@ -1,4 +1,4 @@
-// Oracle for tdutils PathView (PathView.h + PathView.cpp).
+// Oracle for tdutils PathView (`tdutils/td/utils/PathView.cpp` plus the header).
 //
 //   path_view_probe <script.txt>
 //

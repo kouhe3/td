@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 505（4.4%） |
+| 已判（上界） | 522（4.5%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 10076（4.5%） |
+| 已判定义行数（上界） | 10463（4.7%） |
 
 ## 已判过的文件
 
@@ -61,6 +61,7 @@
 | `td/telegram/PhotoSizeSource.cpp` | 9 | 7 | 77.8% |
 | `tdutils/td/utils/emoji.cpp` | 9 | 8 | 88.9% |
 | `td/telegram/ClientJson.cpp` | 8 | 5 | 62.5% |
+| `td/telegram/FormattedDate.cpp` | 8 | 8 | 100.0% |
 | `td/telegram/GroupCallMessageLimit.cpp` | 8 | 8 | 100.0% |
 | `td/telegram/net/PublicRsaKeySharedCdn.cpp` | 8 | 7 | 87.5% |
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
@@ -72,6 +73,7 @@
 | `td/telegram/BusinessGreetingMessage.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/ChatTheme.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/DisallowedGiftsSettings.cpp` | 5 | 5 | 100.0% |
+| `td/telegram/UserPrivacySetting.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/td_json_client.cpp` | 5 | 5 | 100.0% |
 | `td/mtproto/TlsInit.cpp` | 4 | 1 | 25.0% |
 | `td/telegram/BotVerification.cpp` | 4 | 4 | 100.0% |
@@ -79,6 +81,7 @@
 | `td/telegram/BusinessConnectedBot.cpp` | 4 | 2 | 50.0% |
 | `td/telegram/FactCheck.cpp` | 4 | 4 | 100.0% |
 | `td/telegram/TopDialogCategory.cpp` | 4 | 4 | 100.0% |
+| `tdutils/td/utils/PathView.cpp` | 4 | 4 | 100.0% |
 | `tdutils/td/utils/unicode.cpp` | 4 | 4 | 100.0% |
 | `td/mtproto/KDF.cpp` | 3 | 2 | 66.7% |
 | `td/mtproto/ProxySecret.cpp` | 3 | 3 | 100.0% |
@@ -187,6 +190,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 343 个 | | |
+| … 另有 340 个 | | |
 
-未判文件共 423 个；已判文件 84 个。
+未判文件共 420 个；已判文件 87 个。
