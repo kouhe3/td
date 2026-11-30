@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=109 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=110 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -446,3 +446,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T184, 台账, 门禁 | 预注册 round 109：`chat_theme` lane（F447）——`ChatTheme::emoji` 工厂、`is_default`/`is_gift`、`get_chat_theme_object(nullptr)` 的 Default/Emoji 分支、`==`、`<<`；Gift 分支（要吃 `Td` 的构造器）与 `store`/`parse` 记 unmeasured。判据只用公开 API，不开访问控制。plan gate 行 `round` 108 → 109。 |
 | 2026-11-30 | F447, F448 | T184, 门禁, coverage-domain, 落点表, 冻结树 | round 109：`chat_theme`（`PASS cases=4 checks=0 lines=34`，0.24 s，8 cell + 3 派生预测，无 abort 对）。事实：空串仍是 Default、emoji 字节不校验 UTF-8；对象 `chatThemeEmoji(name)`（类 id `-1863920197`）；`<<` 无引号（`default` / `emoji <bytes>`）；`==` 在此半边等价 `type && emoji`。三条变异 RED（空串置 Emoji、print 加引号、Default 返回对象）。 |
 | 2026-11-30 | F449 | 全部 lane, 冻结树 | round 109 的 120 项快照入库：`docs/gate-9d081ad8f.json`（commit `9d081ad8f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 216 s）；冻结树补 round 109 与快照行，门禁行已改「120 项 / 110 条 lane + 1 个 ledger」，任务表范围 T1–T184。 |
+| 2026-11-30 | —（预注册，无实现） | T185, 台账, 门禁 | 预注册 round 110：扩充 `media_geometry` lane（F450）——`MediaAreaCoordinates` 的两个构造器已被 `area`/`tarea` 驱动，但 nullptr 分支未测、判据文本缺完整路径 ⇒ ledger 仍记未判。补 `areanull`/`tareanull` 两条 cell + 派生预测，并在 fixture 注释补 `td/telegram/MediaAreaCoordinates.cpp` 路径。plan gate 行 `round` 109 → 110。 |
