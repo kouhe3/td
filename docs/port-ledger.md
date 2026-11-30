@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 473（4.1%） |
+| 已判（上界） | 478（4.2%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9722（4.4%） |
+| 已判定义行数（上界） | 9756（4.4%） |
 
 ## 已判过的文件
 
@@ -28,7 +28,7 @@
 | `td/telegram/Td.cpp` | 45 | 10 | 22.2% |
 | `tdutils/td/utils/crypto.cpp` | 44 | 27 | 61.4% |
 | `td/telegram/SecureStorage.cpp` | 40 | 35 | 87.5% |
-| `td/telegram/DialogFilter.cpp` | 37 | 3 | 8.1% |
+| `td/telegram/DialogFilter.cpp` | 37 | 4 | 10.8% |
 | `td/telegram/TdDb.cpp` | 32 | 9 | 28.1% |
 | `td/telegram/SynchronousRequests.cpp` | 31 | 0 | 0.0% |
 | `tdutils/td/utils/port/path.cpp` | 30 | 11 | 36.7% |
@@ -72,6 +72,7 @@
 | `td/telegram/td_json_client.cpp` | 5 | 5 | 100.0% |
 | `td/mtproto/TlsInit.cpp` | 4 | 1 | 25.0% |
 | `td/telegram/BusinessConnectedBot.cpp` | 4 | 2 | 50.0% |
+| `td/telegram/FactCheck.cpp` | 4 | 4 | 100.0% |
 | `td/telegram/TopDialogCategory.cpp` | 4 | 4 | 100.0% |
 | `tdutils/td/utils/unicode.cpp` | 4 | 4 | 100.0% |
 | `td/mtproto/KDF.cpp` | 3 | 2 | 66.7% |
@@ -180,6 +181,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 350 个 | | |
+| … 另有 349 个 | | |
 
-未判文件共 430 个；已判文件 77 个。
+未判文件共 429 个；已判文件 78 个。
