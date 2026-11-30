@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 487（4.2%） |
+| 已判（上界） | 492（4.3%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9840（4.4%） |
+| 已判定义行数（上界） | 9932（4.5%） |
 
 ## 已判过的文件
 
@@ -68,6 +68,7 @@
 | `td/telegram/Birthdate.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/BusinessBotRights.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/BusinessGreetingMessage.cpp` | 5 | 5 | 100.0% |
+| `td/telegram/ChatTheme.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/DisallowedGiftsSettings.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/td_json_client.cpp` | 5 | 5 | 100.0% |
 | `td/mtproto/TlsInit.cpp` | 4 | 1 | 25.0% |
@@ -183,6 +184,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 347 个 | | |
+| … 另有 346 个 | | |
 
-未判文件共 427 个；已判文件 80 个。
+未判文件共 426 个；已判文件 81 个。
