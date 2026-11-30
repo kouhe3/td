@@ -70,6 +70,8 @@ CASES = [
             "tarea 3 10 20 30 40 45 5",
             "tarea 0 10 20 30 40 45 0",
             "tarea 7 10 20 30 40 45 -1",
+            "areanull",
+            "tareanull",
         ],
     ),
     (
@@ -90,6 +92,9 @@ CHECK_CASES = ["obj_invalid", "input_invalid"]
 # Hand-computed cells: (case, 0-based line index, expected text). They lock the
 # rules the corpus is built on, so a broken harness cannot pass by comparing two
 # equally broken outputs.
+# The null-pointer prediction is evaluated over the rows, not pinned by index.
+DERIVED_CELLS = 1
+
 SELFTEST_CELLS = [
     ("dimensions", 0, "dim w=100 h=200 px=20000 print=(100, 200)"),
     ("dimensions", 2, "dim w=0 h=0 px=0 print=(0, 0)"),
@@ -127,6 +132,20 @@ SELFTEST_CELLS = [
         28,
         "  input flags=1 bits=[4024000000000000 4034000000000000 403e000000000000 "
         "4044000000000000 4046800000000000 4014000000000000]",
+    ),
+    (
+        "areas",
+        35,
+        "areanull in=[0000000000000000 0000000000000000 0000000000000000 0000000000000000 "
+        "0000000000000000 0000000000000000] valid=0 print=AreaPosition[0.000000, 0.000000, "
+        "0.000000, 0.000000, 0.000000, 0.000000]",
+    ),
+    (
+        "areas",
+        36,
+        "tareanull in=[0000000000000000 0000000000000000 0000000000000000 0000000000000000 "
+        "0000000000000000 0000000000000000] valid=0 print=AreaPosition[0.000000, 0.000000, "
+        "0.000000, 0.000000, 0.000000, 0.000000]",
     ),
     ("equality", 1, "eq eq=1 ne=0"),
     ("equality", 2, "eq eq=0 ne=1"),
@@ -203,8 +222,26 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
         if lines[index] != expected:
             print(f"CHECK FAIL {name}[{index}]: oracle={lines[index]!r} expected={expected!r}")
             ok = False
+    # Derived prediction: both null-pointer branches skip `init`, leaving six
+    # zero fields and the fixed six-number printer.
+    zero_bits = " ".join(["0000000000000000"] * 6)
+    null_line = (
+        f"in=[{zero_bits}] valid=0 print=AreaPosition[0.000000, 0.000000, 0.000000, 0.000000, "
+        "0.000000, 0.000000]"
+    )
+    null_seen = 0
+    for row in cpp_lines.get("areas", []):
+        if row.startswith(("areanull ", "tareanull ")):
+            null_seen += 1
+            if row.split(" ", 1)[1] != null_line:
+                print(f"CHECK FAIL null branch: {row!r}")
+                ok = False
+    if null_seen != 2:
+        print(f"CHECK FAIL null branch: expected 2 rows, got {null_seen}")
+        ok = False
+
     if ok:
-        print(f"  selftest {len(SELFTEST_CELLS)} cells OK")
+        print(f"  selftest {len(SELFTEST_CELLS) + DERIVED_CELLS} cells OK")
     return ok
 
 

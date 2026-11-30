@@ -87,6 +87,12 @@ impl Coordinates {
         }
     }
 
+    /// The constructors that receive a null pointer return before `init`,
+    /// leaving every field at zero.
+    fn default() -> Coordinates {
+        Coordinates { x: 0.0, y: 0.0, width: 0.0, height: 0.0, rotation: 0.0, radius: 0.0 }
+    }
+
     fn is_valid(&self) -> bool {
         self.width > 0.0 && self.height > 0.0
     }
@@ -133,10 +139,11 @@ fn bits_of(values: [f64; 6]) -> String {
 
 /// The C++ prints the **inputs** of the object, not the normalised fields, so
 /// the narration shows both the clamped result and what came in.
-fn print_coordinates(coordinates: &Coordinates, input: [f64; 6], out: &mut std::io::Stdout) {
+fn print_coordinates(coordinates: &Coordinates, input: [f64; 6], prefix: &str, out: &mut std::io::Stdout) {
     let _ = writeln!(
         out,
-        "area in=[{}] valid={} print={}",
+        "{} in=[{}] valid={} print={}",
+        prefix,
         bits_of(input),
         coordinates.is_valid() as u8,
         coordinates.render()
@@ -238,7 +245,7 @@ fn main() {
                 ];
                 let coordinates =
                     Coordinates::init(input[0], input[1], input[2], input[3], input[4], input[5]);
-                print_coordinates(&coordinates, input, &mut out);
+                print_coordinates(&coordinates, input, "area", &mut out);
             }
             b"tarea" => {
                 // The TL constructor ignores the flags; whatever the radius says
@@ -254,7 +261,13 @@ fn main() {
                 ];
                 let coordinates =
                     Coordinates::init(input[0], input[1], input[2], input[3], input[4], input[5]);
-                print_coordinates(&coordinates, input, &mut out);
+                print_coordinates(&coordinates, input, "tarea", &mut out);
+            }
+            b"areanull" => {
+                print_coordinates(&Coordinates::default(), [0.0; 6], "areanull", &mut out);
+            }
+            b"tareanull" => {
+                print_coordinates(&Coordinates::default(), [0.0; 6], "tareanull", &mut out);
             }
             b"eq" => {
                 let lhs = Coordinates::init(

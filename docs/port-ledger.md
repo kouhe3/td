@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 492（4.3%） |
+| 已判（上界） | 499（4.3%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9932（4.5%） |
+| 已判定义行数（上界） | 9986（4.5%） |
 
 ## 已判过的文件
 
@@ -65,6 +65,7 @@
 | `td/telegram/net/PublicRsaKeySharedCdn.cpp` | 8 | 7 | 87.5% |
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
 | `td/mtproto/RSA.cpp` | 7 | 7 | 100.0% |
+| `td/telegram/MediaAreaCoordinates.cpp` | 6 | 5 | 83.3% |
 | `td/telegram/Birthdate.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/BusinessBotRights.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/BusinessGreetingMessage.cpp` | 5 | 5 | 100.0% |
@@ -80,6 +81,7 @@
 | `tdutils/td/utils/unicode.cpp` | 4 | 4 | 100.0% |
 | `td/mtproto/KDF.cpp` | 3 | 2 | 66.7% |
 | `td/mtproto/ProxySecret.cpp` | 3 | 3 | 100.0% |
+| `td/telegram/Dimensions.cpp` | 3 | 2 | 66.7% |
 | `td/telegram/ForumTopicIcon.cpp` | 3 | 3 | 100.0% |
 | `td/telegram/StickerType.cpp` | 3 | 3 | 100.0% |
 | `td/telegram/net/PublicRsaKeySharedMain.cpp` | 3 | 3 | 100.0% |
@@ -184,6 +186,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 346 个 | | |
+| … 另有 344 个 | | |
 
-未判文件共 426 个；已判文件 81 个。
+未判文件共 424 个；已判文件 83 个。

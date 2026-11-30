@@ -1,5 +1,6 @@
-// Oracle for the media-geometry face (td/telegram/Dimensions.{h,cpp} and
-// MediaAreaCoordinates.{h,cpp}), driven by a script:
+// Oracle for the media-geometry face: `td/telegram/Dimensions.cpp` and
+// `td/telegram/MediaAreaCoordinates.cpp` (both constructors, `init`'s clamps,
+// `operator==`, `operator<<` and the two object getters), driven by a script:
 //
 //   media_geometry_probe <script.txt>
 //   media_geometry_probe --check obj_invalid     get_area_position_object() on an
@@ -14,6 +15,10 @@
 //   bits <x> <y> <w> <h> <rot> <r>     get_input_media_area_coordinates() bit patterns
 //   eq <x> <y> <w> <h> <rot> <r> <x2> ...   epsilon comparison
 //   tarea <flags> <x> <y> <w> <h> <rot> <r>  MediaAreaCoordinates(telegram_api)
+//   areanull / tareanull               the two null-pointer branches of
+//                                      td/telegram/MediaAreaCoordinates.cpp:
+//                                      the constructors return before `init`,
+//                                      leaving six zeros and is_valid() false
 //
 // Doubles come in as decimal text or `nan` / `inf` / `-inf`. Every double that
 // reaches the object is echoed as its 64-bit pattern first, so the narration
@@ -135,11 +140,11 @@ string json(const td::td_api::object_ptr<td::td_api::areaPosition> &object) {
 }
 
 void print_coordinates(const td::MediaAreaCoordinates &coordinates, double x, double y, double w, double h, double rot,
-                       double radius) {
+                       double radius, const char *prefix = "area") {
   td::StringBuilder sb;
   sb << coordinates;
-  std::printf("area in=[%016llx %016llx %016llx %016llx %016llx %016llx] valid=%d print=%s\n", bits(x), bits(y),
-              bits(w), bits(h), bits(rot), bits(radius), static_cast<int>(coordinates.is_valid()),
+  std::printf("%s in=[%016llx %016llx %016llx %016llx %016llx %016llx] valid=%d print=%s\n", prefix, bits(x),
+              bits(y), bits(w), bits(h), bits(rot), bits(radius), static_cast<int>(coordinates.is_valid()),
               sb.as_cslice().str().c_str());
   if (coordinates.is_valid()) {
     std::printf("  json=%s\n", json(coordinates.get_area_position_object()).c_str());
@@ -219,7 +224,15 @@ int main(int argc, char **argv) {
       auto radius = parse_double(tokens[7]);
       auto tl = td::telegram_api::make_object<td::telegram_api::mediaAreaCoordinates>(flags, x, y, w, h, rot, radius);
       td::MediaAreaCoordinates coordinates(tl);
-      print_coordinates(coordinates, x, y, w, h, rot, radius);
+      print_coordinates(coordinates, x, y, w, h, rot, radius, "tarea");
+    } else if (command == "areanull") {
+      td::td_api::object_ptr<td::td_api::areaPosition> position;
+      td::MediaAreaCoordinates coordinates(position);
+      print_coordinates(coordinates, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "areanull");
+    } else if (command == "tareanull") {
+      td::telegram_api::object_ptr<td::telegram_api::mediaAreaCoordinates> tl;
+      td::MediaAreaCoordinates coordinates(tl);
+      print_coordinates(coordinates, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "tareanull");
     } else if (command == "eq") {
       auto lhs = make_coordinates(parse_double(tokens[1]), parse_double(tokens[2]), parse_double(tokens[3]),
                                  parse_double(tokens[4]), parse_double(tokens[5]), parse_double(tokens[6]));
