@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=111 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=112 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -452,3 +452,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T186, 台账, 门禁 | 预注册 round 111：`emoji_group` lane（F453）——`EmojiGroup` 三分支构造器 + `EmojiGroupList` 构造器/`is_expired`/`update_next_reload_time`/`get_icon_custom_emoji_ids`；两个吃 `StickersManager` 的 object getter 记 blocked。时间依赖用「构造后 delta ∈ (3599.5, 3600.5]」+ 三个 `is_expired` 分支判。plan gate 行 `round` 110 → 111。 |
 | 2026-11-30 | F453, F454 | T186, 门禁, coverage-domain, 落点表, 冻结树 | round 111：`emoji_group`（`PASS cases=5 checks=0 lines=28`，0.18 s，8 cell + 3 派生预测，无 abort 对）。事实：三分支都复制 title/icon，premium 的 TL 结构没有 emoticons 字段（等价变异）；`next_reload_time = now + 3600`；默认构造 0.0 ⇒ expired。两条 RED（去掉 +3600、`is_expired` 反向）。 |
 | 2026-11-30 | F455 | 全部 lane, 冻结树 | round 111 的 121 项快照入库：`docs/gate-625a3c86d.json`（commit `625a3c86d`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 229 s）；冻结树补 round 111 与快照行，门禁行已改「121 项 / 111 条 lane + 1 个 ledger」，任务表范围 T1–T186。 |
+| 2026-11-30 | —（预注册，无实现） | T187, 台账, 门禁 | 预注册 round 112：`port_ledger` 口径复核（F456）——48 个「类名被提及、路径没写」的文件里，逐文件核对后只补 `FormattedDate.cpp`/`UserPrivacySetting.cpp`/`PathView.cpp` 三个（17 个定义，fixture 头补路径）；`DialogId`/`BusinessRecipients`/`SavedMessagesTopicId`/`BinlogEvent`/`MessageTtl` 的 `is_empty`/`SqliteConnectionSafe` 因存在未驱动定义而不补，并写明理由。plan gate 行 `round` 111 → 112。 |
