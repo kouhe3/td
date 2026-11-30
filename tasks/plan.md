@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=110 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=111 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -449,3 +449,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T185, 台账, 门禁 | 预注册 round 110：扩充 `media_geometry` lane（F450）——`MediaAreaCoordinates` 的两个构造器已被 `area`/`tarea` 驱动，但 nullptr 分支未测、判据文本缺完整路径 ⇒ ledger 仍记未判。补 `areanull`/`tareanull` 两条 cell + 派生预测，并在 fixture 注释补 `td/telegram/MediaAreaCoordinates.cpp` 路径。plan gate 行 `round` 109 → 110。 |
 | 2026-11-30 | F450, F451 | T185, 门禁, coverage-domain, 落点表, 冻结树 | round 110：扩充 `media_geometry` lane（`PASS cases=3 checks=2 lines=106`，0.61 s，15 cell，abort 对 2 条不变）。事实：两个构造器的 nullptr 分支都直接 return、不调 `init`，六字段默认 0、`is_valid()=false`、print 固定六个 0；fixture 头补完整路径后 ledger 才认这两个定义（口径缺口而非行为缺口）。等价变异：nullptr 走 `init(0,0,0,0,0,0)` 输出相同。两条 RED（default width 非零、`>=` 边界）。 |
 | 2026-11-30 | F452 | 全部 lane, 冻结树 | round 110 的 **120 项**快照入库：`docs/gate-27044ec14.json`（commit `27044ec14`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 193 s）；本轮只扩充 lane、门禁项数不变；`media_geometry` 行 `lines=102 → 106`，冻结树补 round 110 与快照行。 |
+| 2026-11-30 | —（预注册，无实现） | T186, 台账, 门禁 | 预注册 round 111：`emoji_group` lane（F453）——`EmojiGroup` 三分支构造器 + `EmojiGroupList` 构造器/`is_expired`/`update_next_reload_time`/`get_icon_custom_emoji_ids`；两个吃 `StickersManager` 的 object getter 记 blocked。时间依赖用「构造后 delta ∈ (3599.5, 3600.5]」+ 三个 `is_expired` 分支判。plan gate 行 `round` 110 → 111。 |
