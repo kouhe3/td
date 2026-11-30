@@ -23,7 +23,7 @@ pub enum DialogType {
     SecretChat,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct DialogId {
     pub id: i64,
 }

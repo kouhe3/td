@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 440（3.8%） |
+| 已判（上界） | 458（4.0%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9350（4.2%） |
+| 已判定义行数（上界） | 9584（4.3%） |
 
 ## 已判过的文件
 
@@ -28,7 +28,7 @@
 | `td/telegram/Td.cpp` | 45 | 10 | 22.2% |
 | `tdutils/td/utils/crypto.cpp` | 44 | 25 | 56.8% |
 | `td/telegram/SecureStorage.cpp` | 40 | 35 | 87.5% |
-| `td/telegram/DialogFilter.cpp` | 37 | 2 | 5.4% |
+| `td/telegram/DialogFilter.cpp` | 37 | 3 | 8.1% |
 | `td/telegram/TdDb.cpp` | 32 | 9 | 28.1% |
 | `td/telegram/SynchronousRequests.cpp` | 31 | 0 | 0.0% |
 | `tdutils/td/utils/port/path.cpp` | 30 | 11 | 36.7% |
@@ -56,10 +56,12 @@
 | `td/mtproto/TcpTransport.cpp` | 10 | 4 | 40.0% |
 | `td/telegram/StickerFormat.cpp` | 10 | 10 | 100.0% |
 | `td/telegram/AiComposeTone.cpp` | 9 | 9 | 100.0% |
+| `td/telegram/InputDialogId.cpp` | 9 | 9 | 100.0% |
 | `td/telegram/Logging.cpp` | 9 | 0 | 0.0% |
 | `td/telegram/PhotoSizeSource.cpp` | 9 | 7 | 77.8% |
 | `tdutils/td/utils/emoji.cpp` | 9 | 8 | 88.9% |
 | `td/telegram/ClientJson.cpp` | 8 | 5 | 62.5% |
+| `td/telegram/GroupCallMessageLimit.cpp` | 8 | 8 | 100.0% |
 | `td/telegram/net/PublicRsaKeySharedCdn.cpp` | 8 | 7 | 87.5% |
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
 | `td/mtproto/RSA.cpp` | 7 | 7 | 100.0% |
@@ -175,6 +177,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 355 个 | | |
+| … 另有 353 个 | | |
 
-未判文件共 435 个；已判文件 72 个。
+未判文件共 433 个；已判文件 74 个。

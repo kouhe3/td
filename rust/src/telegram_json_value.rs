@@ -23,6 +23,9 @@ pub enum JsonValue {
     Str(Vec<u8>),
     Array,
     Object,
+    /// Built by the group-call-message grammar; every accessor's type-miss arm
+    /// (the same arm `Array`/`Object` take) is exactly what a null takes too.
+    Null,
 }
 
 /// `td/utils/misc.h:157-182`, `to_integer<int64>`: an optional leading `-`
