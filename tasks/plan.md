@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=115 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=116 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -465,3 +465,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T190, 台账, 门禁 | 预注册 round 115：`add_dependencies` 批量收口（F466）。`store`/`parse` 三处只有声明没有定义、`BusinessChatLink` 连声明都没有 ⇒ 记 blocked 并留机器触发点；`add_dependencies` 四处可判（`Dependencies` 的 `user_ids` 私有 ⇒ `-fno-access-control` 读集合，判据是排序后列表），其中 `BusinessRecipients` 那条正好补 round 112 的缺口。plan gate 行 `round` 114 → 115。 |
 | 2026-11-30 | F466–F468 | T190, T191, 门禁, coverage-domain, 落点表, 冻结树 | round 115：`dependencies` 新 lane（`PASS cases=5 checks=0 lines=36`，0.16 s，11 cell + 3 派生预测），判掉四个 `add_dependencies`（两处 formatter 恒空、bot id 过滤、recipients 并集），两条变异 RED。**勘误 F467**：`store`/`parse` 的定义在 `.hpp`（128 个），`nm` 有实例化符号，`port_ledger` 分母只算 `.cpp` 所以从未收录——这是下一轮要做的 TL 二进制往返形态。 |
 | 2026-11-30 | F469 | 全部 lane, 冻结树 | round 115 的 122 项快照入库：`docs/gate-dc709a708.json`（commit `dc709a708`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 219 s）；door 121 → 122（`dependencies` 新 lane）；landing 曾因六个探针缺 `#[path] mod telegram_dependencies;` 在 build 上红过一次，补齐后重跑全绿。冻结树补 round 115 与快照行。 |
+| 2026-11-30 | —（预注册，无实现） | T191, 台账, 门禁 | 预注册 round 116：`store`/`parse` 的 TL 二进制往返（F470）——扩充既有 `bot_verification` lane，不新增门禁项。HANDOFF 推荐的 `LogEventStorerCalcLength`/`LogEventStorerUnsafe`/`LogEventParser` 在 standalone 探针里**构造不出来**（三者都调 `G()`，`Global.h:914-919` 要求活着的 `Global` actor）；改用裸 `TlParser` + 带 `version()` 的 shim 与 `td::serialize`，并包含 `BotVerification.hpp` 实例化模板。判据三格：`st` 逐字节、oracle 字节喂两侧的 `p` 回对象、负路径 `ok=0 errpos=<n>`。`.hpp` 不进 `port_ledger` 分母（口径决定，理由见 F470）。plan gate 行 `round` 115 → 116。 |
