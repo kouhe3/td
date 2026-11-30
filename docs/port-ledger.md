@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 499（4.3%） |
+| 已判（上界） | 505（4.4%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9986（4.5%） |
+| 已判定义行数（上界） | 10076（4.5%） |
 
 ## 已判过的文件
 
@@ -21,7 +21,7 @@
 | `td/telegram/MessageEntity.cpp` | 105 | 34 | 32.4% |
 | `td/telegram/NotificationManager.cpp` | 98 | 3 | 3.1% |
 | `td/telegram/TonWalletManager.cpp` | 96 | 2 | 2.1% |
-| `td/telegram/LanguagePackManager.cpp` | 68 | 4 | 5.9% |
+| `td/telegram/LanguagePackManager.cpp` | 68 | 5 | 7.4% |
 | `td/mtproto/SessionConnection.cpp` | 54 | 10 | 18.5% |
 | `td/telegram/net/ConnectionCreator.cpp` | 53 | 5 | 9.4% |
 | `td/telegram/ThemeManager.cpp` | 52 | 4 | 7.7% |
@@ -65,6 +65,7 @@
 | `td/telegram/net/PublicRsaKeySharedCdn.cpp` | 8 | 7 | 87.5% |
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
 | `td/mtproto/RSA.cpp` | 7 | 7 | 100.0% |
+| `td/telegram/EmojiGroup.cpp` | 7 | 5 | 71.4% |
 | `td/telegram/MediaAreaCoordinates.cpp` | 6 | 5 | 83.3% |
 | `td/telegram/Birthdate.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/BusinessBotRights.cpp` | 5 | 5 | 100.0% |
@@ -186,6 +187,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 344 个 | | |
+| … 另有 343 个 | | |
 
-未判文件共 424 个；已判文件 83 个。
+未判文件共 423 个；已判文件 84 个。
