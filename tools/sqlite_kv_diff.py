@@ -44,8 +44,9 @@ Measured facts behind the corpus (docs/facts.md F196/F197):
 
 Not covered (each with a return condition in F196): SQLite file bytes, the
 SQLCipher paths (`DbKey` non-empty), `SqliteStatement::explain()`, `trace()`,
-`RawSqliteDb::last_error`'s delete-on-CORRUPT, and `set_all` with more than one
-entry (its `FlatHashMap` iteration order would decide the rowid order).
+`RawSqliteDb::last_error`'s delete-on-CORRUPT, and multi-element `set_all` (its
+`FlatHashMap` iteration order would decide the rowid order; a single element is
+covered by the `setall` command).
 """
 
 from __future__ import annotations
@@ -92,6 +93,20 @@ CASES = [
             "getall",
             "range 61 7b",
             "get 61",
+            "close",
+        ],
+    ),
+    (
+        "set_all",
+        [
+            "set 61 31",
+            "setall 62 32",
+            "get 62",
+            "getall",
+            "count",
+            "setall 61 39",
+            "getall",
+            "range 61 7b",
             "close",
         ],
     ),

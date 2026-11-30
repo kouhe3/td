@@ -160,6 +160,16 @@ fn run_script(script_path: &str, db_path: &str) -> i32 {
                 state.require().set(&key, &value);
                 println!("set key={} vlen={}", hex_all(&key), value.len());
             }
+            "setall" => {
+                let (Some(key), Some(value)) =
+                    (tokens.get(1).and_then(|t| binlog_format::from_hex(t)), tokens.get(2).and_then(|t| binlog_format::from_hex(t)))
+                else {
+                    println!("reject setall argc={}", tokens.len());
+                    continue;
+                };
+                state.require().set_all(&[(key.clone(), value.clone())]);
+                println!("setall key={} vlen={}", hex_all(&key), value.len());
+            }
             "get" | "crc" => {
                 let Some(key) = tokens.get(1).and_then(|t| binlog_format::from_hex(t)) else {
                     println!("reject {command} argc={}", tokens.len());

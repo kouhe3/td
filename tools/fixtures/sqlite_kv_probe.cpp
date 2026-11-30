@@ -1,5 +1,6 @@
-// Oracle for td::SqliteKeyValue (tddb/td/db/SqliteKeyValue.h) on top of this
-// repository's own SQLCipher 3.31 build, driven by a script.
+// Oracle for td::SqliteKeyValue (`tddb/td/db/SqliteKeyValue.cpp` plus its
+// header) on top of this repository's own SQLCipher 3.31 build, driven by a
+// script.
 //
 //   sqlite_kv_probe <script.txt> <db_path>
 //   sqlite_kv_probe --check <db_path> <case>
@@ -11,6 +12,8 @@
 // Script lines (blank lines and '#' comments ignored):
 //   attach                      first line only: reuse <db_path>, do not destroy
 //   set <hex k> <hex v>
+//   setall <hex k> <hex v>      set_all over a ONE-element map (the multi-element
+//                               order is undefined: it is a FlatHashMap)
 //   get <hex k>                 prints value=<hex|-> vlen=<n> and crc=<8 hex>
 //   crc <hex k>                 same value, printed as a zlib crc32 of all bytes
 //   getall                      get_by_prefix("") in scan order
@@ -262,6 +265,15 @@ int run_script(const char *script_path, const char *db_path) {
       }
       s.kv.set(key, value);
       std::printf("set key=%s vlen=%zu\n", hex_all(key).c_str(), value.size());
+    } else if (cmd == "setall") {
+      if (tok.size() != 3 || !from_hex(tok[1], key) || !from_hex(tok[2], value)) {
+        std::printf("reject setall argc=%zu\n", tok.size());
+        continue;
+      }
+      td::FlatHashMap<td::string, td::string> key_values;
+      key_values.emplace(key, value);
+      s.kv.set_all(key_values);
+      std::printf("setall key=%s vlen=%zu\n", hex_all(key).c_str(), value.size());
     } else if (cmd == "get" || cmd == "crc") {
       if (tok.size() != 2 || !from_hex(tok[1], key)) {
         std::printf("reject %s argc=%zu\n", cmd.c_str(), tok.size());

@@ -152,6 +152,17 @@ impl SqliteKeyValue {
         .expect("Failed to set");
     }
 
+    /// `set_all`: a write transaction around repeated `set`. The lane only
+    /// drives a single element, because the C++ side iterates a `FlatHashMap`
+    /// and its order would decide the rowid order.
+    pub fn set_all(&mut self, pairs: &[(Vec<u8>, Vec<u8>)]) {
+        self.begin_write_transaction().expect("Failed to begin set_all");
+        for (key, value) in pairs {
+            self.set(key, value);
+        }
+        self.commit_transaction().expect("Failed to commit set_all");
+    }
+
     /// `get()` returns `""` for a missing key *and* for an empty value.
     pub fn get(&self, key: &[u8]) -> Vec<u8> {
         let conn = self.connection();
