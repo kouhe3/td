@@ -35,8 +35,13 @@ mod telegram_dialog_id;
 #[path = "../telegram_business_recipients.rs"]
 mod telegram_business_recipients;
 
+#[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
 use script_tokens::{parse_flag, split_tokens, trim_line};
 use telegram_business_recipients::BusinessRecipients;
+use tl_binary::{TlReader, TlWriter};
 
 fn hex_bytes(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
@@ -60,6 +65,59 @@ fn parse_i64_list(token: &[u8]) -> Vec<i64> {
         return Vec::new();
     }
     token.split(|c| *c == b',').map(parse_i64).collect()
+}
+
+fn decode_hex(token: &[u8]) -> Vec<u8> {
+    if token == b"-" {
+        return Vec::new();
+    }
+    if token.len() % 2 != 0 {
+        eprintln!("odd-length hex token");
+        std::process::exit(2);
+    }
+    let mut out = Vec::with_capacity(token.len() / 2);
+    for pair in token.chunks(2) {
+        let text = std::str::from_utf8(pair).unwrap();
+        out.push(u8::from_str_radix(text, 16).unwrap_or_else(|_| {
+            eprintln!("bad hex digit");
+            std::process::exit(2);
+        }));
+    }
+    out
+}
+
+fn render_ids(ids: &[i64]) -> String {
+    if ids.is_empty() {
+        return "-".to_string();
+    }
+    ids.iter().map(|id| id.to_string()).collect::<Vec<_>>().join(",")
+}
+
+/// `st`: the `store` bytes, plus the `TlStorerCalcLength` count.
+fn store_line(recipients: &BusinessRecipients) -> String {
+    let mut writer = TlWriter::new();
+    recipients.store(&mut writer);
+    format!("st len={} bytes={}", writer.len(), hex_bytes(&writer.into_bytes()))
+}
+
+/// `p`: `parse` from a hand-written wire, then `fetch_end`.
+fn parse_line(wire: &[u8]) -> String {
+    let mut reader = TlReader::new(wire);
+    let mut recipients = BusinessRecipients::default();
+    recipients.parse(&mut reader);
+    reader.fetch_end();
+    let error_pos = match reader.error_pos() {
+        Some(pos) => pos as i64,
+        None => -1,
+    };
+    format!(
+        "p ok={} errpos={} left={} print={} excl={}",
+        reader.ok() as i32,
+        error_pos,
+        reader.left_len(),
+        hex_bytes(recipients.render().as_bytes()),
+        render_ids(&recipients.excluded_user_ids)
+    )
 }
 
 struct Writer<'a> {
@@ -197,6 +255,23 @@ fn main() {
                     parse_flag(tokens[16]),
                 );
                 writer.line(&equality(&left, &right));
+            }
+            b"st" => {
+                assert_eq!(tokens.len(), 8, "st needs 7 arguments");
+                let recipients = BusinessRecipients::from_bot(
+                    &parse_i64_list(tokens[1]),
+                    &parse_i64_list(tokens[2]),
+                    parse_flag(tokens[3]),
+                    parse_flag(tokens[4]),
+                    parse_flag(tokens[5]),
+                    parse_flag(tokens[6]),
+                    parse_flag(tokens[7]),
+                );
+                writer.line(&store_line(&recipients));
+            }
+            b"p" => {
+                assert_eq!(tokens.len(), 2, "p needs 1 argument");
+                writer.line(&parse_line(&decode_hex(tokens[1])));
             }
             b"eqwb" => {
                 assert_eq!(tokens.len(), 14, "eqwb needs 13 arguments");

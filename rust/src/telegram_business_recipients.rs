@@ -13,12 +13,16 @@
 //!     except ]{user N, ...}` plus one `, <clause> ` per set switch in the
 //!     order contacts, non-contacts, existing chats, new chats, with
 //!     `excluded_user_ids` never printed;
-//!   * `==` compares all seven members, `excluded_user_ids` included.
+//!   * `==` compares all seven members, `excluded_user_ids` included;
+//!   * `store`/`parse` (`BusinessRecipients.hpp:15-53`) are a seven-bit flag
+//!     word plus two `vector<UserId>` lists, and `UserId`'s parser does no
+//!     validation, so a wire may carry ids the constructors would drop.
 
 #![allow(dead_code)]
 
 use crate::telegram_dialog_id::{DialogId, DialogType, MAX_USER_ID};
 use crate::telegram_dependencies::Dependencies;
+use crate::tl_binary::{TlReader, TlWriter};
 
 /// `UserId::is_valid()`: `0 < id <= (1 << 40) - 1`.
 pub fn user_id_is_valid(id: i64) -> bool {
@@ -133,6 +137,51 @@ impl BusinessRecipients {
         }
     }
 
+    /// `BusinessRecipients::store` (`td/telegram/BusinessRecipients.hpp:15-33`):
+    /// seven flag bits in `STORE_FLAG` order, then the two id vectors, each
+    /// present only when non-empty.
+    pub fn store(&self, writer: &mut TlWriter) {
+        let has_user_ids = !self.user_ids.is_empty();
+        let has_excluded_user_ids = !self.excluded_user_ids.is_empty();
+        let flags = (self.existing_chats as u32)
+            | ((self.new_chats as u32) << 1)
+            | ((self.contacts as u32) << 2)
+            | ((self.non_contacts as u32) << 3)
+            | ((self.exclude_selected as u32) << 4)
+            | ((has_user_ids as u32) << 5)
+            | ((has_excluded_user_ids as u32) << 6);
+        writer.store_uint(flags);
+        if has_user_ids {
+            store_user_ids(&self.user_ids, writer);
+        }
+        if has_excluded_user_ids {
+            store_user_ids(&self.excluded_user_ids, writer);
+        }
+    }
+
+    /// `BusinessRecipients::parse` (`BusinessRecipients.hpp:35-53`). `UserId`'s
+    /// parser does no validation (`UserId.h:55-62`), so a wire may carry ids the
+    /// constructors would have dropped.
+    pub fn parse(&mut self, reader: &mut TlReader) {
+        let flags = reader.fetch_uint();
+        self.existing_chats = flags & 1 != 0;
+        self.new_chats = flags & 2 != 0;
+        self.contacts = flags & 4 != 0;
+        self.non_contacts = flags & 8 != 0;
+        self.exclude_selected = flags & 16 != 0;
+        let has_user_ids = flags & 32 != 0;
+        let has_excluded_user_ids = flags & 64 != 0;
+        if flags & !0x7f != 0 {
+            reader.set_error();
+        }
+        if has_user_ids {
+            self.user_ids = parse_user_ids(reader);
+        }
+        if has_excluded_user_ids {
+            self.excluded_user_ids = parse_user_ids(reader);
+        }
+    }
+
     /// `operator<<` verbatim, spaces included.
     pub fn render(&self) -> String {
         let mut out = String::from("received by ");
@@ -162,4 +211,26 @@ impl BusinessRecipients {
         }
         out
     }
+}
+/// `td::store(vector<UserId>)` (`tl_helpers.h:155-161`).
+fn store_user_ids(ids: &[i64], writer: &mut TlWriter) {
+    writer.store_int(ids.len() as i32);
+    for &id in ids {
+        writer.store_long(id);
+    }
+}
+
+/// `td::parse(vector<UserId>)` (`tl_helpers.h:167-176`): the count is a `uint32`
+/// and the guard compares it against the remaining bytes.
+fn parse_user_ids(reader: &mut TlReader) -> Vec<i64> {
+    let size = reader.fetch_uint() as usize;
+    if reader.left_len() < size {
+        reader.set_error();
+        return Vec::new();
+    }
+    let mut ids = Vec::with_capacity(size);
+    for _ in 0..size {
+        ids.push(reader.fetch_long());
+    }
+    ids
 }

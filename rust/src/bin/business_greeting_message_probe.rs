@@ -24,6 +24,10 @@ mod telegram_dialog_id;
 mod telegram_business_recipients;
 
 #[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
+#[allow(dead_code)]
 #[path = "../telegram_business_greeting_message.rs"]
 mod telegram_business_greeting_message;
 

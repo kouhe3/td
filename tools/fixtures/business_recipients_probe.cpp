@@ -47,16 +47,22 @@
 //   eqb <7> <7>   equality of two `bot` builds
 //   eqt <8> <8>   equality of two `td` builds
 //   eqwb <6 wire> <7 bot>   equality across the two kinds
+//   st <users> <excluded_users> <existing> <new> <contacts> <non_contacts>
+//      <exclude_selected>     the `bot` build, serialized
+//   p <wire-hex>             parse; prints ok/errpos/left, the print text and
+//                            the excluded list (invisible in the print)
 //
 // Output (one line per command, stdout only):
 //   br src=wire|bot|td print=<hex>
 //       `<hex>` is the `operator<<` text, so the leading/trailing spaces of the
 //       clause grammar stay visible (`-` would hide a trailing space)
 //   eq=<0|1> ne=<0|1>
+//   st len=<n> bytes=<hex>
+//   p ok=<0|1> errpos=<n> left=<n> print=<hex> excl=<id,...|->
 //
 // Build from the repo root against a configured C:/tmp/td-build (the library
 // group `dialog_administrator_probe.cpp` documents):
-//   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
+//   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -fno-access-control -I . -I td/generate/auto -I tdutils
 //   -I tdactor -I tdnet -I C:/tmp/td-build/tdutils tools/fixtures/business_recipients_probe.cpp
 //   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
 //   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
@@ -67,6 +73,8 @@
 //   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/business_recipients_probe.exe
 
 #include "td/telegram/BusinessRecipients.h"
+#include "td/telegram/BusinessRecipients.hpp"
+#include "td/telegram/Version.h"
 
 #include "td/telegram/td_api.h"
 #include "td/telegram/telegram_api.h"
@@ -74,6 +82,8 @@
 #include "td/utils/Slice.h"
 #include "td/utils/StringBuilder.h"
 #include "td/utils/misc.h"
+#include "td/utils/tl_helpers.h"
+#include "td/utils/tl_parsers.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -85,6 +95,16 @@
 using td::Slice;
 
 namespace {
+
+// `LogEventParser` without the `Global` context: `UserId::parse` needs
+// `version()` to pick the 8-byte branch, and the log-event storers write
+// `Version::Next - 1` ahead of the payload.
+struct VersionedParser : td::TlParser {
+  using td::TlParser::TlParser;
+  td::int32 version() const {
+    return static_cast<td::int32>(td::Version::Next) - 1;
+  }
+};
 
 std::string read_all(const char *path) {
   std::ifstream in(path, std::ios::binary);
@@ -167,6 +187,32 @@ void require_token_count(const std::vector<Slice> &tokens, size_t expected) {
   }
 }
 
+std::string decode_hex(Slice token) {
+  if (token == "-") {
+    return std::string();
+  }
+  if (token.size() % 2 != 0) {
+    std::fprintf(stderr, "odd-length hex token\n");
+    std::exit(2);
+  }
+  std::string result;
+  result.reserve(token.size() / 2);
+  for (size_t i = 0; i < token.size(); i += 2) {
+    auto digit = [](char c) -> int {
+      if (c >= '0' && c <= '9') {
+        return c - '0';
+      }
+      if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+      }
+      std::fprintf(stderr, "bad hex digit\n");
+      std::exit(2);
+    };
+    result.push_back(static_cast<char>((digit(token[i]) << 4) | digit(token[i + 1])));
+  }
+  return result;
+}
+
 std::string hex_bytes(const std::string &bytes) {
   static const char *digits = "0123456789abcdef";
   std::string result;
@@ -229,6 +275,20 @@ void print_equality(const td::BusinessRecipients &left, const td::BusinessRecipi
   std::printf("eq=%d ne=%d\n", static_cast<int>(left == right), static_cast<int>(left != right));
 }
 
+std::string render_ids(const std::vector<td::UserId> &ids) {
+  if (ids.empty()) {
+    return "-";
+  }
+  std::string out;
+  for (const auto &id : ids) {
+    if (!out.empty()) {
+      out.push_back(',');
+    }
+    out += std::to_string(static_cast<long long>(id.get()));
+  }
+  return out;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -267,6 +327,22 @@ int main(int argc, char **argv) {
     } else if (command == "eqwb") {
       require_token_count(tokens, 14);
       print_equality(build_wire(tokens, 1), build_bot(tokens, 7));
+    } else if (command == "st") {
+      require_token_count(tokens, 8);
+      auto recipients = build_bot(tokens, 1);
+      auto bytes = td::serialize(recipients);
+      std::printf("st len=%zu bytes=%s\n", bytes.size(), hex_bytes(bytes).c_str());
+    } else if (command == "p") {
+      require_token_count(tokens, 2);
+      auto raw = decode_hex(tokens[1]);
+      VersionedParser parser{td::Slice(raw)};
+      td::BusinessRecipients recipients;
+      td::parse(recipients, parser);
+      parser.fetch_end();
+      long long error_pos = parser.get_error() == nullptr ? -1 : static_cast<long long>(parser.get_error_pos());
+      std::printf("p ok=%d errpos=%lld left=%zu print=%s excl=%s\n",
+                  static_cast<int>(parser.get_error() == nullptr), error_pos, parser.get_left_len(),
+                  hex_bytes(render(recipients)).c_str(), render_ids(recipients.excluded_user_ids_).c_str());
     } else {
       std::fprintf(stderr, "unknown command %s\n", command.str().c_str());
       return 2;

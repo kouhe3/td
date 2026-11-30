@@ -3,8 +3,15 @@
 // `get_gift_chat_theme_object` construct `StarGift`/`ThemeSettings` from one),
 // so only the drivable half is judged: the static `emoji` factory,
 // `is_default`/`is_gift`, `get_chat_theme_object(nullptr)`'s Default/Emoji
-// branches, `operator==` and `operator<<`. `add_dependencies` and
-// `store`/`parse` are out of scope too.
+// branches, `operator==` and `operator<<`. `add_dependencies` is out of scope
+// too, and `store`/`parse` are **blocked** (F477): the template body
+// instantiates `StarGift::store/parse`, whose first statement is
+// `storer/parser.context()->td().get_actor_unsafe()` (`StarGift.hpp:27`,
+// `:221`), and `ThemeSettings` reaches `BackgroundInfo`, which calls
+// `BackgroundManager::store_background(BackgroundId, LogEventStorerCalcLength&)`
+// -- a non-template signature whose parser side is `LogEventParser`, whose
+// constructor calls `G()`. Trigger: compile `td::serialize(ChatTheme)` /
+// `td::parse(ChatTheme, TlParser)` with `g++ -fsyntax-only`.
 //
 // What the .cpp does:
 //   * `emoji(string &&)` leaves a Default object when the string is empty,

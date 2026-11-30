@@ -4,7 +4,10 @@
 //!
 //! The Gift branch is out of scope: both the wire constructor and
 //! `get_gift_chat_theme_object` build a `StarGift`/`ThemeSettings` from a live
-//! `Td`. `add_dependencies` and `store`/`parse` are out of scope too.
+//! `Td`. `add_dependencies` is out of scope too, and `store`/`parse` are
+//! **blocked**: `StarGift::store/parse` read `storer/parser.context()->td()`
+//! and `BackgroundInfo` needs the concrete `LogEventStorerCalcLength&`, so the
+//! templates cannot be instantiated without a live `Global` (F477).
 //!
 //!   * `emoji("")` leaves the Default type; a non-empty string becomes Emoji
 //!     with the bytes moved in unvalidated;

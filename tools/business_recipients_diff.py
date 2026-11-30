@@ -33,7 +33,17 @@ What this lane pins, section by section:
     duplicate count, `excluded_user_ids_` (invisible in the print) and
     `exclude_selected_` each break equality on their own; `eqwb` compares a
     `wire` build against a `bot` build, equal only while the bot's excluded
-    list is empty.
+    list is empty;
+  * `store`: `store`'s bytes -- a seven-bit flag word (`existing_chats`,
+    `new_chats`, `contacts`, `non_contacts`, `exclude_selected`,
+    `has_user_ids`, `has_excluded_user_ids`) then the two `vector<UserId>`
+    lists, each present only when non-empty;
+  * `parse`: hand-written wires -- clean ones (empty flags, everything set, an
+    excluded list, invalid ids the constructors would have dropped) and
+    malformed ones (unknown flag bit 7, truncated vector, one trailing byte)
+    judged on `ok`, `errpos` and `left`; `UserId::parse` does **no**
+    validation, so `user 0` and `user -5` survive a parse;
+  * `link`: the oracle's own `store` bytes fed back through both parsers.
 
 Criteria:
 
@@ -49,11 +59,15 @@ Criteria:
       place of the fixed sections, seed-by-seed through the shared
       `fuzz_corpus.run_differential` (oracle A/A included);
   (e) no abort pair: no `CHECK`/`UNREACHABLE` path is reachable -- the print of
-      `{}` users, empty excluded lists and every dialog type all narrate.
+      `{}` users, empty excluded lists and every dialog type all narrate;
+  (f) derived predictions over every new row: `store` equals a Python
+      recompute of the documented shapes, `parse` is clean exactly on the
+      well-formed wires, a clean parse re-renders the print text and the
+      excluded list, and `link` reproduces every `store` row.
 
 Not covered (return condition: a `Td` harness): `get_business_recipients_object`,
 `get_input_business_recipients`, `get_input_business_bot_recipients`,
-`add_dependencies`, `store`/`parse`.
+`add_dependencies`.
 """
 
 from __future__ import annotations
@@ -81,6 +95,123 @@ ZERO_CHANNEL_ID = -1000000000000
 MAX_CHAT_ID = 999999999999
 MAX_CHANNEL_ID = 1000000000000 - (1 << 31)   # 997852516352
 MAX_MONOFORUM_CHANNEL_ID = 3000000000000
+
+# `store`/`parse`: the `bot` build (users + excluded users, then the five
+# switches) serialized, and hand-written wires.
+ST_SPECS = [
+    ("-", "-", "0", "0", "0", "0", "0"),
+    ("1,2", "3,4", "0", "0", "0", "0", "0"),
+    ("1,2", "3,4", "1", "1", "1", "1", "1"),
+    ("0,-1,5", "0,-5", "1", "0", "1", "0", "1"),
+    (f"{MAX_USER_ID}", "5", "0", "1", "0", "1", "0"),
+    ("5,5,5", "-", "1", "1", "1", "1", "0"),
+]
+
+
+def le32(value: int) -> bytes:
+    return (value & 0xFFFFFFFF).to_bytes(4, "little")
+
+
+def le64(value: int) -> bytes:
+    return (value & 0xFFFFFFFFFFFFFFFF).to_bytes(8, "little")
+
+
+def valid_ids(token: str):
+    if token == "-":
+        return []
+    return [int(part) for part in token.split(",") if 0 < int(part) <= MAX_USER_ID]
+
+
+def recipients_wire(flags: int, users, excluded) -> bytes:
+    out = le32(flags)
+    if flags & 32:
+        out += le32(len(users)) + b"".join(le64(user) for user in users)
+    if flags & 64:
+        out += le32(len(excluded)) + b"".join(le64(user) for user in excluded)
+    return out
+
+
+def spec_wire(spec) -> bytes:
+    """`BusinessRecipients::store`'s payload from the documented shapes.
+
+    The `bot` constructor filters the ids *before* the object is stored, so the
+    expectation filters here too.
+    """
+    users_token, excluded_token, existing, new, contacts, non_contacts, exclude_selected = spec
+    users = valid_ids(users_token)
+    excluded = valid_ids(excluded_token)
+    flags = (
+        (1 if existing == "1" else 0)
+        | ((1 if new == "1" else 0) << 1)
+        | ((1 if contacts == "1" else 0) << 2)
+        | ((1 if non_contacts == "1" else 0) << 3)
+        | ((1 if exclude_selected == "1" else 0) << 4)
+        | ((1 if users else 0) << 5)
+        | ((1 if excluded else 0) << 6)
+    )
+    return recipients_wire(flags, users, excluded)
+
+
+def render_from(flags: int, users) -> str:
+    """`operator<<` over parsed fields, spaces included."""
+    out = "received by "
+    if flags & 16:
+        out += "all private chats except "
+    out += "{" + ", ".join(f"user {user}" for user in users) + "}"
+    if flags & 4:
+        out += ", contacts "
+    if flags & 8:
+        out += ", non-contacts "
+    if flags & 1:
+        out += ", existing chats "
+    if flags & 2:
+        out += ", new chats "
+    return out
+
+
+def decode_wire(data: bytes):
+    """The documented wire read back without either implementation."""
+    pos = 0
+
+    def take(count: int) -> bytes:
+        nonlocal pos
+        chunk = data[pos : pos + count]
+        if len(chunk) != count:
+            raise ValueError("short wire")
+        pos += count
+        return chunk
+
+    flags = int.from_bytes(take(4), "little")
+    users = []
+    excluded = []
+    if flags & 32:
+        for _ in range(int.from_bytes(take(4), "little")):
+            users.append(int.from_bytes(take(8), "little", signed=True))
+    if flags & 64:
+        for _ in range(int.from_bytes(take(4), "little")):
+            excluded.append(int.from_bytes(take(8), "little", signed=True))
+    return flags, users, excluded
+
+
+GOOD_P_WIRES = [
+    recipients_wire(0, [], []),
+    recipients_wire(0x7F, [1, 2], [3, 4]),
+    recipients_wire(32, [0, -5, 1 << 40], []),
+    recipients_wire(96, [], [7]),
+    recipients_wire(0x1F, [], []),
+]
+
+BAD_P_WIRES = [
+    recipients_wire(0x80, [], []),          # unknown flag bit 7
+    recipients_wire(32, [], [])[:6],        # truncated vector count
+    recipients_wire(0, [], []) + b"\x00",  # one trailing byte
+]
+
+P_WIRES = GOOD_P_WIRES + BAD_P_WIRES
+
+# Rows the wire predictions cover: every store spec, every parse wire, and the
+# link phase's per-store re-parse.
+WIRE_CELLS = len(ST_SPECS) + len(P_WIRES) + len(GOOD_P_WIRES) + len(ST_SPECS)
 
 CASES = [
     # `wire` user lists: the validity window `0 < id <= 2^40 - 1`, the two int64
@@ -171,6 +302,9 @@ CASES = [
             "eqwb 1,2 0 0 0 0 0 1,2 3 0 0 0 0 0",
         ],
     ),
+    # `store` / `parse`: the wire (`BusinessRecipients.hpp:15-53`).
+    ("store", ["st " + " ".join(spec) for spec in ST_SPECS]),
+    ("parse", ["p " + wire.hex() for wire in P_WIRES]),
 ]
 
 # Hand-computed cells: (section, 0-based line index, `src`, print text). The
@@ -260,6 +394,13 @@ def compare_lines(name: str, owners, cpp, rs) -> bool:
     return True
 
 
+def field(line: str, key: str) -> str:
+    for token in line.split(" "):
+        if token.startswith(key + "="):
+            return token[len(key) + 1 :]
+    raise KeyError(key)
+
+
 def selftest(cpp_lines: dict[str, list[str]]) -> bool:
     ok = True
     for section, index, src, text in SELFTEST_CELLS:
@@ -280,8 +421,40 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
         if payload_a is None or payload_a != payload_b:
             print(f"DERIVED FAIL {why}: {section_a}[{index_a}]={line_a!r} {section_b}[{index_b}]={line_b!r}")
             ok = False
+    # `store`: the bytes are the documented shapes over the filtered ids.
+    for index, spec in enumerate(ST_SPECS):
+        row = cpp_lines.get("store", [])[index]
+        expected = spec_wire(spec)
+        if field(row, "bytes") != expected.hex() or int(field(row, "len")) != len(expected):
+            print(f"CHECK FAIL store[{index}]: bytes are not the documented shapes {row!r}")
+            ok = False
+
+    # `parse`: clean exactly on the well-formed wires, and a clean parse
+    # re-renders the print text plus the excluded list.
+    for index, row in enumerate(cpp_lines.get("parse", [])):
+        want = "1" if index < len(GOOD_P_WIRES) else "0"
+        if field(row, "ok") != want:
+            print(f"CHECK FAIL parse[{index}]: ok is not the wire's well-formedness {row!r}")
+            ok = False
+    for index, (row, wire) in enumerate(zip(cpp_lines.get("parse", []), GOOD_P_WIRES)):
+        flags, users, excluded = decode_wire(wire)
+        want_print = hex_bytes(render_from(flags, users))
+        want_excl = ",".join(str(user) for user in excluded) or "-"
+        if field(row, "print") != want_print or field(row, "excl") != want_excl:
+            print(f"CHECK FAIL parse[{index}]: fields did not decode {row!r}")
+            ok = False
+
+    # `link`: the oracle's own `store` bytes re-parse to the same fields.
+    for index, (store_row, link_row) in enumerate(zip(cpp_lines.get("store", []), cpp_lines.get("link", []))):
+        flags, users, excluded = decode_wire(bytes.fromhex(field(store_row, "bytes")))
+        want_print = hex_bytes(render_from(flags, users))
+        want_excl = ",".join(str(user) for user in excluded) or "-"
+        if field(link_row, "ok") != "1" or field(link_row, "print") != want_print or field(link_row, "excl") != want_excl:
+            print(f"CHECK FAIL link[{index}]: the oracle's own bytes did not re-parse {link_row!r}")
+            ok = False
+
     if ok:
-        print(f"  selftest {len(SELFTEST_CELLS) + len(DERIVED_CELLS)} cells OK")
+        print(f"  selftest {len(SELFTEST_CELLS) + len(DERIVED_CELLS) + WIRE_CELLS} cells OK")
     return ok
 
 
@@ -518,6 +691,30 @@ def main() -> int:
         if offset != len(cpp_out):
             print(f"DIFF slicing: {offset} commands but {len(cpp_out)} lines")
             return 1
+
+        # `link`: the oracle's own `store` bytes fed back through both parsers.
+        link_body = ["p " + field(line, "bytes") for line in cpp_lines["store"]]
+        link_script = scripts_dir / f"link_{os.getpid()}.txt"
+        link_script.write_text(script_text(link_body), newline="\n")
+        link_owners = [("link", index) for index in range(len(link_body))]
+        try:
+            link_rc, link_out, link_err = run(Path(args.cpp), link_script, env)
+            link_rs_rc, link_rs_out, link_rs_err = run(Path(args.rs), link_script, env)
+            if link_rc != link_rs_rc:
+                print(f"DIFF link exit code: oracle={link_rc} rust={link_rs_rc} {link_err!r} {link_rs_err!r}")
+                return 1
+            if link_rc != 0:
+                print(f"FAIL link: both sides exited {link_rc}: {link_err!r} {link_rs_err!r}")
+                return 1
+            if not compare_lines("link narration", link_owners, link_out, link_rs_out):
+                return 1
+            floor_rc, floor_out, _ = run(Path(args.cpp), link_script, env)
+            if floor_rc != link_rc or floor_out != link_out:
+                print("FLOOR FAIL: the oracle is not deterministic on link")
+                return 1
+        finally:
+            link_script.unlink(missing_ok=True)
+        cpp_lines["link"] = link_out
 
         if args.selftest and not selftest(cpp_lines):
             return 1
