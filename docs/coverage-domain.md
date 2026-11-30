@@ -258,6 +258,8 @@
 | `tddb` KV 层（`BinlogKeyValue<Binlog>` 的 set/erase/erase_batch/erase_by_prefix/访问器/external_init_* + 三档 magic，`SeqKeyValue` 序号语义） | measured（F191/F192：21 case / 884,208 字节（含 4 份交叉读副本），1.84 s；每 case 四条判据——文件逐字节、narration 逐行、C++ `attach` 读 Rust 文件、Rust `attach` 读 C++ 文件。判据事实：帧 id ≠ 序号、`Rewrite` 目标是该 key 上一次事件的 id、`get` 对「缺/空/删」都返回 `""`（只有 `isset` 与帧类型能分）、`init` **不过滤 magic**（外来类型会变活条目，TdDb 的 `default: LOG(FATAL)` 才是闸门）、magic 是 per-init 的。范围限制：`erase_by_prefix` 按 `WaitFreeHashMap` 遍历序写帧，语料限制成每次最多一个匹配） | 逐字节 + 交叉读 |
 | `TdDb` 路径与 key 派生（`as_db_key`、`check_parameters`、两个匿名命名空间的路径模板） | measured（F193/F194：37 行脚本 / 35 行输出，0.2 s；判据 = stdout 逐字节 + **目录树快照**。判据事实：`check_parameters` 是 private（oracle 用 `#define private public`）、`mkpath` 只按 `\\` 切分、`mkdir` 把 183 当成功所以普通文件能当目录、`realpath` 是纯词法 `GetFullPathNameW`；两个路径模板没有 oracle，由 selftest 按源码断言） | 逐字节 + 目录树 |
 
+| `ObfuscatedTransport` 的发送/接收状态机（64 字节头与拒绝循环、magic/dc、双向密钥派生与 proxy secret 的 SHA-256 混合、随机 padding、quick ack、TLS 记录的 14/17 前缀与 2878 拆分、read 的 4 字节框架与 TLS 剥壳） | measured（F429：7 case + 2 check / 103 行语料 / 164 行输出，`PASS cases=7 checks=2`，0.73 s；16 条手算 cell + 2 条派生预测。判据事实：可见头是 `plain[0..56]`、标签 56..64 是密文；`try_cnt<10` 第 10 次 abort；TLS 跳过全部检查；quick ack 的 payload 字节留在流里；坏 TLS 前缀永久关闭输入） | 逐字节（RNG 用固定字节队列 / xorshift 注入；CTR 不自证，只两侧比） |
+
 ## 边界之外（永久不在本仪器范围）
 
 | 模块 | 行数 | 原因 |

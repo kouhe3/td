@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 458（4.0%） |
+| 已判（上界） | 461（4.0%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 9584（4.3%） |
+| 已判定义行数（上界） | 9612（4.3%） |
 
 ## 已判过的文件
 
@@ -26,7 +26,7 @@
 | `td/telegram/net/ConnectionCreator.cpp` | 53 | 5 | 9.4% |
 | `td/telegram/ThemeManager.cpp` | 52 | 4 | 7.7% |
 | `td/telegram/Td.cpp` | 45 | 10 | 22.2% |
-| `tdutils/td/utils/crypto.cpp` | 44 | 25 | 56.8% |
+| `tdutils/td/utils/crypto.cpp` | 44 | 27 | 61.4% |
 | `td/telegram/SecureStorage.cpp` | 40 | 35 | 87.5% |
 | `td/telegram/DialogFilter.cpp` | 37 | 3 | 8.1% |
 | `td/telegram/TdDb.cpp` | 32 | 9 | 28.1% |
@@ -53,7 +53,7 @@
 | `tdutils/td/utils/utf8.cpp` | 12 | 7 | 58.3% |
 | `td/telegram/net/Proxy.cpp` | 11 | 5 | 45.5% |
 | `tdutils/td/utils/FileLog.cpp` | 11 | 2 | 18.2% |
-| `td/mtproto/TcpTransport.cpp` | 10 | 4 | 40.0% |
+| `td/mtproto/TcpTransport.cpp` | 10 | 5 | 50.0% |
 | `td/telegram/StickerFormat.cpp` | 10 | 10 | 100.0% |
 | `td/telegram/AiComposeTone.cpp` | 9 | 9 | 100.0% |
 | `td/telegram/InputDialogId.cpp` | 9 | 9 | 100.0% |
