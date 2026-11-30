@@ -1,9 +1,19 @@
-// Oracle for `td/telegram/BotVerification.{h,cpp}` driven by a script.
+// Oracle for `td/telegram/BotVerification.{h,cpp}` and the `store`/`parse`
+// templates in `td/telegram/BotVerification.hpp`, driven by a script.
 // No `Td`, no actor, no clock: the constructor, `get_bot_verification`'s
-// validity filter, `is_valid`, `operator==` and `operator<<`. The object getter
-// needs a live `Td` (`td->user_manager_->get_user_id_object`),
-// `add_dependencies` only touches a private `Dependencies` set, and
-// `store`/`parse` are never instantiated -- all out of scope.
+// validity filter, `is_valid`, `operator==`, `operator<<` and the TL wire.
+// The object getter needs a live `Td` (`td->user_manager_->get_user_id_object`)
+// and `add_dependencies` only touches a private `Dependencies` set.
+//
+// The real log-event call sites are `LogEventStorerCalcLength`,
+// `LogEventStorerUnsafe` and `LogEventParser`, but **all three constructors call
+// `set_context(G())`**, and `G_impl` is a `LOG_CHECK` that the current actor is
+// a live `Global` (`td/telegram/Global.h:914-919`) -- a standalone probe would
+// abort. So `st`/`p` use `td::serialize` over `TlStorerCalcLength` +
+// `TlStorerUnsafe` (which write the object payload only) and a bare `TlParser`
+// plus the `version()` shim below (`UserId::parse` branches on
+// `Version::Support64BitIds`, `td/telegram/UserId.h:55`). The version int32 and
+// the `Global` context that the log-event wrappers add are out of scope.
 //
 // What the .cpp does:
 //   * the constructor returns a default object for a null pointer, otherwise
@@ -22,15 +32,19 @@
 //   bvnull
 //   get <bot> <icon> <text-hex> <entity-spec>
 //   eq <four tokens> ;; <four tokens>
+//   st <bot> <icon> <text-hex> <entity-spec>
+//   p <wire-hex>
 //
 // Output (one line per command):
 //   bv valid=<0|1> print=<hex> bot=<d> icon=<d> text=<hex> ents=<Type:o:l,...>
 //   get null=1
 //   get null=0 ...same fields...
 //   eq eq=<0|1>
+//   st len=<n> bytes=<hex>
+//   p ok=<0|1> errpos=<n> left=<n> bot=<d> icon=<d> text=<hex> ents=<...>
 //
 // Build from the repo root against a configured C:/tmp/td-build:
-//   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
+//   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -fno-access-control -I . -I td/generate/auto -I tdutils
 //   -I tdactor -I tdnet -I C:/tmp/td-build/tdutils tools/fixtures/bot_verification_probe.cpp
 //   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
 //   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
@@ -43,6 +57,7 @@
 #include "td/telegram/CustomEmojiId.h"
 #include "td/telegram/MessageEntity.h"
 #include "td/telegram/UserId.h"
+#include "td/telegram/Version.h"
 #include "td/telegram/td_api.h"
 #include "td/telegram/telegram_api.h"
 
@@ -52,6 +67,7 @@
 #include "td/utils/buffer.h"
 #include "td/utils/common.h"
 #include "td/utils/misc.h"
+#include "td/utils/tl_helpers.h"
 #include "td/utils/tl_parsers.h"
 
 #include <cstdio>
@@ -61,13 +77,24 @@
 #include <string>
 #include <vector>
 
-#define private public
+// `-fno-access-control`, not `#define private public`: the .hpp pulls std
+// headers, and the templates in it are what actually get instantiated.
 #include "td/telegram/BotVerification.h"
-#undef private
+#include "td/telegram/BotVerification.hpp"
 
 namespace {
 
 using td::Slice;
+
+// `LogEventParser` without the `Global` context: `UserId::parse` needs
+// `version()` to pick the 8-byte branch (`UserId.h:55`), and the log-event
+// storers write `Version::Next - 1` ahead of the payload.
+struct VersionedParser : td::TlParser {
+  using td::TlParser::TlParser;
+  td::int32 version() const {
+    return static_cast<td::int32>(td::Version::Next) - 1;
+  }
+};
 using td::string;
 using td::vector;
 
@@ -320,6 +347,23 @@ int main(int argc, char **argv) {
       auto lhs = make(&tokens[1]);
       auto rhs = make(&tokens[separator + 1]);
       std::printf("eq eq=%d\n", static_cast<int>(lhs == rhs));
+    } else if (command == "st") {
+      td::BotVerification verification(make_wire(parse_i64(tokens[1]), parse_i64(tokens[2]), tokens[3], tokens[4]));
+      auto bytes = td::serialize(verification);
+      std::printf("st len=%zu bytes=%s\n", bytes.size(), render_hex(bytes).c_str());
+    } else if (command == "p") {
+      auto raw = decode_hex(tokens[1]);
+      VersionedParser parser{td::Slice(raw)};
+      td::BotVerification verification;
+      td::parse(verification, parser);
+      parser.fetch_end();
+      long long error_pos = parser.get_error() == nullptr ? -1 : static_cast<long long>(parser.get_error_pos());
+      std::printf("p ok=%d errpos=%lld left=%zu bot=%lld icon=%lld text=%s ents=%s\n",
+                  static_cast<int>(parser.get_error() == nullptr), error_pos, parser.get_left_len(),
+                  static_cast<long long>(verification.bot_user_id_.get()),
+                  static_cast<long long>(verification.icon_.get()),
+                  render_hex(verification.description_.text).c_str(),
+                  render_entities(verification.description_.entities).c_str());
     } else {
       std::fprintf(stderr, "bad command\n");
       return 2;

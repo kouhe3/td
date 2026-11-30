@@ -23,9 +23,14 @@ mod telegram_formatted_text;
 #[path = "../telegram_bot_verification.rs"]
 mod telegram_bot_verification;
 
+#[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
 use script_tokens::{hex_digit, split_tokens, trim_line};
 use telegram_bot_verification::BotVerification;
 use telegram_formatted_text::{Entity, EntityType};
+use tl_binary::{TlReader, TlWriter};
 
 fn render_hex(data: &[u8]) -> String {
     if data.is_empty() {
@@ -114,18 +119,6 @@ fn parse_entities(token: &[u8]) -> Vec<Entity> {
     script_tokens::split(token, b',').into_iter().map(make_entity).collect()
 }
 
-/// `MessageEntity::Type`'s C++ enum value, which is what the oracle prints.
-fn cxx_type(type_: EntityType) -> i32 {
-    match type_ {
-        EntityType::Bold => 5,
-        EntityType::Italic => 6,
-        EntityType::Underline => 14,
-        EntityType::Strikethrough => 15,
-        EntityType::Spoiler => 19,
-        EntityType::Code => 7,
-    }
-}
-
 fn render_entities(entities: &[Entity]) -> String {
     if entities.is_empty() {
         return "-".to_string();
@@ -137,7 +130,7 @@ fn render_entities(entities: &[Entity]) -> String {
         }
         out.push_str(&format!(
             "{}:{}:{}",
-            cxx_type(entity.type_),
+            entity.type_.wire_value(),
             entity.offset,
             entity.length
         ));
@@ -169,6 +162,35 @@ fn verification_from_spec(tokens: &[&[u8]]) -> BotVerification {
         parse_i64(tokens[1]),
         &decode_hex(tokens[2]),
         parse_entities(tokens[3]),
+    )
+}
+
+/// `st`: `BotVerification::store` bytes, plus the `TlStorerCalcLength` count.
+fn store_line(verification: &BotVerification) -> String {
+    let mut writer = TlWriter::new();
+    verification.store(&mut writer);
+    format!("st len={} bytes={}", writer.len(), render_hex(&writer.into_bytes()))
+}
+
+/// `p`: `BotVerification::parse` from a hand-written wire, then `fetch_end`.
+fn parse_line(wire: &[u8]) -> String {
+    let mut reader = TlReader::new(wire);
+    let mut verification = BotVerification::default();
+    verification.parse(&mut reader);
+    reader.fetch_end();
+    let error_pos = match reader.error_pos() {
+        Some(pos) => pos as i64,
+        None => -1,
+    };
+    format!(
+        "p ok={} errpos={} left={} bot={} icon={} text={} ents={}",
+        reader.ok() as i32,
+        error_pos,
+        reader.left_len(),
+        verification.bot_user_id,
+        verification.icon,
+        render_hex(&verification.description.text),
+        render_entities(&verification.description.entities)
     )
 }
 
@@ -226,6 +248,20 @@ fn main() {
                 let lhs = verification_from_spec(&tokens[1..separator]);
                 let rhs = verification_from_spec(&tokens[separator + 1..]);
                 println!("eq eq={}", (lhs == rhs) as i32);
+            }
+            b"st" => {
+                if tokens.len() != 5 {
+                    eprintln!("bad st command");
+                    std::process::exit(2);
+                }
+                println!("{}", store_line(&verification_from_spec(&tokens[1..])));
+            }
+            b"p" => {
+                if tokens.len() != 2 {
+                    eprintln!("bad p command");
+                    std::process::exit(2);
+                }
+                println!("{}", parse_line(&decode_hex(tokens[1])));
             }
             _ => {
                 eprintln!("bad command");

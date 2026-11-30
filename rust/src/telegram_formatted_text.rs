@@ -258,6 +258,32 @@ impl EntityType {
             EntityType::Code => unreachable!("code is not a splittable entity"),
         }
     }
+
+    /// `MessageEntity::Type`'s numeric value (`MessageEntity.h:35-61`), which is
+    /// also how `td::store(type, storer)` encodes it.
+    pub fn wire_value(self) -> i32 {
+        match self {
+            EntityType::Bold => 5,
+            EntityType::Italic => 6,
+            EntityType::Code => 7,
+            EntityType::Underline => 14,
+            EntityType::Strikethrough => 15,
+            EntityType::Spoiler => 19,
+        }
+    }
+
+    /// The inverse, restricted to the kinds this grammar can build.
+    pub fn from_wire(value: i32) -> Option<Self> {
+        match value {
+            5 => Some(EntityType::Bold),
+            6 => Some(EntityType::Italic),
+            7 => Some(EntityType::Code),
+            14 => Some(EntityType::Underline),
+            15 => Some(EntityType::Strikethrough),
+            19 => Some(EntityType::Spoiler),
+            _ => None,
+        }
+    }
 }
 
 pub const SPLITTABLE_MASK: i32 = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4);

@@ -33,6 +33,10 @@ mod telegram_fact_check;
 mod telegram_bot_verification;
 
 #[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
+#[allow(dead_code)]
 #[path = "../telegram_chat_theme.rs"]
 mod telegram_chat_theme;
 
