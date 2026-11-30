@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=116 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=117 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -468,3 +468,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T191, 台账, 门禁 | 预注册 round 116：`store`/`parse` 的 TL 二进制往返（F470）——扩充既有 `bot_verification` lane，不新增门禁项。HANDOFF 推荐的 `LogEventStorerCalcLength`/`LogEventStorerUnsafe`/`LogEventParser` 在 standalone 探针里**构造不出来**（三者都调 `G()`，`Global.h:914-919` 要求活着的 `Global` actor）；改用裸 `TlParser` + 带 `version()` 的 shim 与 `td::serialize`，并包含 `BotVerification.hpp` 实例化模板。判据三格：`st` 逐字节、oracle 字节喂两侧的 `p` 回对象、负路径 `ok=0 errpos=<n>`。`.hpp` 不进 `port_ledger` 分母（口径决定，理由见 F470）。plan gate 行 `round` 115 → 116。 |
 | 2026-11-30 | F471 | T191, 门禁, 落点表, 冻结树 | round 116：`store`/`parse` 的 TL 二进制往返（扩 `bot_verification` lane，门禁仍 **122 项**，无新 lane）。新增 `rust/src/tl_binary.rs`（writer/reader，194 行）与 `EntityType::wire_value`；探针加 `st`/`p`，oracle 用 `td::serialize` + `VersionedParser`（`LogEvent*` 三个构造器都调 `G()`，standalone 会 abort，F470）。`PASS cases=8 checks=0 lines=162`，`corpus md5=7b0e50a1… lines=73`，10 条手算 cell + 7 条派生预测；两条变异 RED（flag 恒 0 → `st line 10`；短式 padding 取 ceil → `p line 2`）；ledger 553 → 556（+3 全是 citing `tl_parsers.cpp` 的同文件粗粒度）。 |
 | 2026-11-30 | F472 | 全部 lane, 冻结树 | round 116 的 **122 项**快照入库：`docs/gate-3b06e4514.json`（commit `3b06e4514`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 238 s）；项数不变（扩 lane），`bot_verification` 行 `cases=5 lines=56 → cases=8 lines=162`；冻结树补 round 116 与快照行，旧的 round 115 行保留。 |
+| 2026-11-30 | —（预注册，无实现） | T192, 台账, 门禁 | 预注册 round 117：`FactCheck.hpp` 的 `store`/`parse`（F473）——`tl_binary` 的第二个消费方。flags 是三位（`need_check`/`has_country_code`/`has_text`），`has_text` 只看 `text_.is_empty()` = **text 字节**（`MessageEntity.h:136-138`），可选的 `FormattedText` 走 `text + vector<MessageEntity>`，且 `FormattedText::parse` 末尾有 `remove_empty_entities`（**parse 侧过滤长度 0 的实体**，这是新形状）。store 里的 `CHECK(!is_empty())` 记 unmeasured（Rust 没有同 rc 的 abort）。顺带把实体 wire 从 `telegram_bot_verification.rs` 归位到 `telegram_formatted_text.rs`（`FormattedText::store/parse` 才是 C++ 的所在处，旧 lane 输出必须逐字不变）。plan gate 行 `round` 116 → 117。 |
