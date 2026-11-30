@@ -302,6 +302,7 @@
 | 快照（119 项，round 108） | `docs/gate-2cd8045bf.json`：commit `2cd8045bf`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 357 s（F446） |
 | 快照（120 项，round 109） | `docs/gate-9d081ad8f.json`：commit `9d081ad8f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 216 s（F449） |
 | 快照（120 项，round 110） | `docs/gate-27044ec14.json`：commit `27044ec14`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 193 s（F452；项数与 round 109 同为 120，本轮只扩 lane） |
+| 快照（121 项，round 114） | `docs/gate-8492d50c6.json`：commit `8492d50c6`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 194 s（F465；项数不变，只补出处） |
 | 快照（121 项，round 113） | `docs/gate-478126be9.json`：commit `478126be9`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 194 s（F462；项数不变，`sqlite_kv` 扩 case） |
 | 快照（121 项，round 112） | `docs/gate-6fafeea5a.json`：commit `6fafeea5a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 213 s（F458；项数不变，本轮是口径复核） |
 | 快照（121 项，round 111） | `docs/gate-625a3c86d.json`：commit `625a3c86d`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 229 s（F455） |
