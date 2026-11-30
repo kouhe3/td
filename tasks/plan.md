@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=112 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=113 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -456,3 +456,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | F456, F457 | T187, 门禁, coverage-domain, 落点表, 冻结树 | round 112：`port_ledger` 口径复核。48 个候选文件逐个核对定义清单与 fixture 调用点，只补 `FormattedDate.cpp`/`UserPrivacySetting.cpp`/`PathView.cpp` 三个（+17 定义，505 → 522，4.5%）；另外 6 处因存在未驱动定义而不补并写证据；三个 lane 重跑逐字不变。口径粒度（文件级 cited、名字级 judged）已写进 `port_ledger.py` docstring。 |
 | 2026-11-30 | F458 | 全部 lane, 冻结树 | round 112 的 **121 项**快照入库：`docs/gate-6fafeea5a.json`（commit `6fafeea5a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 213 s）；项数不变（口径复核，无新 lane）；`port_ledger` 522（4.5%）；冻结树补 round 112 与快照行。 |
 | 2026-11-30 | F459 | T187, 落点表, 冻结树 | round 112 工具沉淀：三次一次性扫描合并成 `tools/ledger_audit.py`（`port_ledger.build()` + fixtures 里「后面跟 `(` 的标识符」集合），`--strict` 列无缺口文件；4.4 s，66 候选 / 18 无缺口。脚本 docstring 写明「提及筛选不是证明」。 |
+| 2026-11-30 | —（预注册，无实现） | T188, 台账, 门禁 | 预注册 round 113：`sqlite_kv` lane 补 `set_all`（F460）。9 个定义里 8 个已被命令驱动，`set_all` 是唯一缺口（round 112 的 CLEAN 是注释撞名）。加 `setall <k> <v>` 单元素命令 + Rust 侧 `set_all`，然后补路径 `tddb/td/db/SqliteKeyValue.cpp`；多元素仍 unmeasured。plan gate 行 `round` 112 → 113。 |
