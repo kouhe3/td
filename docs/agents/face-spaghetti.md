@@ -302,6 +302,7 @@
 | 快照（119 项，round 108） | `docs/gate-2cd8045bf.json`：commit `2cd8045bf`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 357 s（F446） |
 | 快照（120 项，round 109） | `docs/gate-9d081ad8f.json`：commit `9d081ad8f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 216 s（F449） |
 | 快照（120 项，round 110） | `docs/gate-27044ec14.json`：commit `27044ec14`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 193 s（F452；项数与 round 109 同为 120，本轮只扩 lane） |
+| 快照（121 项，round 112） | `docs/gate-6fafeea5a.json`：commit `6fafeea5a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 213 s（F458；项数不变，本轮是口径复核） |
 | 快照（121 项，round 111） | `docs/gate-625a3c86d.json`：commit `625a3c86d`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 229 s（F455） |
 | 已知缺口（对象面，第 61 轮） | 两处，回流条件见 `docs/SPEC-1b9efe84d-tdjson-abi.md` §4：其余 ~1100 个生成打印器未进语料；TL `store`（`TlStorerToString`）未判。值类型与文本变换两份 SPEC 的 `get_usernames_object` / `get_message_id` / `get_outline_object` 三条回流项已结清（F236） | — |
 | 已知缺口（存储面，第 50–52 轮） | 十二处，逐条带回流条件见 `docs/SPEC-1b9efe84d-tddb-write-side.md` §4：SQLite 6（文件字节、SQLCipher、`SQLITE_CORRUPT` 删库、`explain()`、`trace()`、多元素 `set_all`）、TQueue 4（`Random::fast` 初值、`run_gc` 的 50 ms 与 `& 128`、`Time::now()`、`close(Promise)`）、TQueueBinlog 0（加密 F279 与 reindex F327 均已收；`close(Promise)` 与 TQueue 共用）；另有 5 条 `tddb` 通用项（`TdDb::open` 全流程、同一 `Binlog` 二次 `init`、`erase_by_prefix` 多匹配序、≥MAX_PATH / 非 ASCII 路径、Windows 错误文案本地化） |
