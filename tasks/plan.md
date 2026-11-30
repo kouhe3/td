@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=106 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=107 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -437,3 +437,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T181, 台账, 门禁 | 预注册 round 106：`fact_check` lane（F438）——`FactCheck.cpp` 的可驱动半边（静态工厂三短路 / `update_from` 四分支 / `is_empty` / getter 过滤 / 4 成员 `==`），并先把 `ai_compose_tone_example_probe.rs` 里的 `FormattedText` + `get_formatted_text` 管线抽成共享模块 `rust/src/telegram_formatted_text.rs`（行为保持，旧 lane 输出逐字不变）。`add_dependencies` 与 `store`/`parse` 记 unmeasured。plan gate 行 `round` 105 → 106。 |
 | 2026-11-30 | F438, F439 | T181, 门禁, coverage-domain, 落点表, 冻结树 | round 106：`fact_check`（`PASS cases=6 checks=0 lines=60`，1.5 s，7 cell + 3 派生预测，无 abort 对）。事实：工厂三短路、`update_from` 唯一复制分支（`need && !old.need && hash 相等`）、`is_empty` 只看 hash、getter 在 `empty \|\| need` 时 null。三条变异 RED。行为保持重构：`FormattedText` + `get_formatted_text` 管线从 `ai_compose_tone_example_probe.rs` 抽成共享模块 `telegram_formatted_text.rs`（817 行），旧 lane `cases=11 checks=0 lines=140` 与 corpus md5 逐字不变。勘误：预注册的 `#define private public` 对 `FactCheck` 无效（字段在 class 隐式 private 区），改用 `-fno-access-control`。 |
 | 2026-11-30 | F440 | 全部 lane, 冻结树 | round 106 的 117 项快照入库：`docs/gate-2dec011f0.json`（commit `2dec011f0`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 534 s）；冻结树补 round 106 与快照行，门禁行已改「117 项 / 107 条 lane + 1 个 ledger」，任务表范围 T1–T181。 |
+| 2026-11-30 | —（预注册，无实现） | T182, 台账, 门禁 | 预注册 round 107：`business_chat_link` lane（F441）——`BusinessChatLink.cpp` 整份（两个类、`is_valid`、两个 getter、两个 `<<`、列表过滤），`text_` 复用 round 106 抽出的共享 `telegram_formatted_text.rs`；两个 `telegram_api`/`td_api` 对象都是 public 字段，探针不需要访问控制 hack。plan gate 行 `round` 106 → 107。 |
