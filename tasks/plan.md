@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=107 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=108 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -440,3 +440,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T182, 台账, 门禁 | 预注册 round 107：`business_chat_link` lane（F441）——`BusinessChatLink.cpp` 整份（两个类、`is_valid`、两个 getter、两个 `<<`、列表过滤），`text_` 复用 round 106 抽出的共享 `telegram_formatted_text.rs`；两个 `telegram_api`/`td_api` 对象都是 public 字段，探针不需要访问控制 hack。plan gate 行 `round` 106 → 107。 |
 | 2026-11-30 | F441, F442 | T182, 门禁, coverage-domain, 落点表, 冻结树 | round 107：`business_chat_link`（`PASS cases=4 checks=0 lines=40`，0.20 s，8 cell + 3 派生预测，无 abort 对）。事实：validity 只看 link 非空；getter 不过滤、类 id `-1902539901`、六类实体映射到 `textEntityType*`；`<<` = `[link title views]` 不打印 text；列表丢弃 invalid 并保序，打印 `{[…], […]}`；`text_` 的 `get_message_text` 与共享 `get_formatted_text` 参数完全相同，实体拆分/清空/trim 全部对齐。三条变异 RED（validity 加 text、print 加 text、列表不过滤）。 |
 | 2026-11-30 | F443 | 全部 lane, 冻结树 | round 107 的 118 项快照入库：`docs/gate-8c6ce6176.json`（commit `8c6ce6176`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 357 s）；冻结树补 round 107 与快照行，门禁行已改「118 项 / 108 条 lane + 1 个 ledger」，任务表范围 T1–T182。 |
+| 2026-11-30 | —（预注册，无实现） | T183, 台账, 门禁 | 预注册 round 108：`bot_verification` lane（F444）——构造器、`get_bot_verification` 的 invalid 过滤、`is_valid`（`0 < bot <= 2^40-1 && icon != 0`）、`==`、`<<`；`get_bot_verification_object`（要 `Td`）与 `add_dependencies`/`store`/`parse` 记 unmeasured。plan gate 行 `round` 107 → 108。 |
