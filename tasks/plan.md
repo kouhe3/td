@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=113 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=114 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -459,3 +459,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T188, 台账, 门禁 | 预注册 round 113：`sqlite_kv` lane 补 `set_all`（F460）。9 个定义里 8 个已被命令驱动，`set_all` 是唯一缺口（round 112 的 CLEAN 是注释撞名）。加 `setall <k> <v>` 单元素命令 + Rust 侧 `set_all`，然后补路径 `tddb/td/db/SqliteKeyValue.cpp`；多元素仍 unmeasured。plan gate 行 `round` 112 → 113。 |
 | 2026-11-30 | F460, F461 | T188, 门禁, coverage-domain, 落点表, 冻结树 | round 113：`sqlite_kv` 补 `set_all` 单元素（`PASS cases=12 checks=2 bytes=401408`，2.2 s）。`SqliteKeyValue.cpp` 9 个定义全部驱动，补路径后 ledger 522 → 531。两条真 RED（删 commit → 交叉读 `attach n=2` 变 1；`set_all` 不写 → `get 62` 空），一条假变异（只忽略 commit 返回值）不红并已记录。多元素 `set_all` 仍 unmeasured。 |
 | 2026-11-30 | F462 | 全部 lane, 冻结树 | round 113 的 **121 项**快照入库：`docs/gate-478126be9.json`（commit `478126be9`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 194 s）；项数不变（扩 lane），`sqlite_kv` 行 `bytes=376832 → 401408`；冻结树补 round 113 与快照行。 |
+| 2026-11-30 | —（预注册，无实现） | T189, 台账, 门禁 | 预注册 round 114：`NotificationGroupType.cpp` 四个定义（F463）。已核实 fixture 的真实代码行直调四个函数（147/167/169/171/173/218/219/225），「未判」只因头注释写成 `{h,cpp}` 伪路径；补成 `.cpp` 后预期 +4。plan gate 行 `round` 113 → 114。 |
