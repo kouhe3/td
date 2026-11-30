@@ -1,9 +1,18 @@
-// Oracle for `td/telegram/FactCheck.{h,cpp}` driven by a script.
+// Oracle for `td/telegram/FactCheck.{h,cpp}` and the `store`/`parse` templates
+// in `td/telegram/FactCheck.hpp`, driven by a script.
 // No `Td`, no actor, no clock for the judged half: the static factory
 // `get_fact_check`, the `update_from` state transition, `is_empty`, the object
-// getter and `operator==`. `add_dependencies` only touches the private user set
-// of `Dependencies`, and `store`/`parse` are templates this repo never
-// instantiates -- both out of scope.
+// getter, `operator==` and the TL wire. `add_dependencies` only touches the
+// private user set of `Dependencies`.
+//
+// The real call sites are `LogEventStorer*`/`LogEventParser`, but all three
+// constructors call `G()`, which CHECKs for a live `Global` actor
+// (`td/telegram/Global.h:914-919`) -- a standalone probe would abort. `st`/`p`
+// therefore use `td::serialize` over the bare storers and a `TlParser` with the
+// `version()` shim below; `FactCheck::store`/`parse` themselves never consult
+// the version, but `FormattedText` may in other objects, so the shim stays.
+// `store` starts with `CHECK(!is_empty())`, which is an abort pair and is not
+// driven here.
 //
 // What the .cpp does:
 //   * `get_fact_check` returns nullptr on `is_bot || fact_check == nullptr ||
@@ -25,6 +34,8 @@
 //   mk <hash> <need_check> <country-hex> <text-hex> <entity-spec>
 //   upd <five tokens> ;; <five tokens>        # first `update_from(second)`
 //   eq <five tokens> ;; <five tokens>
+//   st <hash> <need_check> <country-hex> <text-hex> <entity-spec>
+//   p <wire-hex>
 //
 // Payloads are `-` (empty) or a bare even-length hex string; entity lists are
 // `-` or `<kind>:<offset>:<length>` comma lists with the six kinds the shared
@@ -37,10 +48,13 @@
 //       ents=<type:int>:<off>:<len>,... obj=null
 //   get ... obj=<int32 class id> ocountry=<hex> otext=<hex> oent=<n>
 //   (same for mk, with the command name as prefix; upd prints the five fields
-//    of the left object after `update_from`; eq prints `eq eq=<0|1>`)
+//    of the left object after `update_from`; eq prints `eq eq=<0|1>`;
+//    st prints `st len=<n> bytes=<hex>`;
+//    p prints `p ok=<0|1> errpos=<n> left=<n> need=<0|1> hash=<d> country=<hex>
+//    text=<hex> ents=<...>`)
 //
 // Build from the repo root against a configured C:/tmp/td-build:
-//   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
+//   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -fno-access-control -I . -I td/generate/auto -I tdutils
 //   -I tdactor -I tdnet -I C:/tmp/td-build/tdutils tools/fixtures/fact_check_probe.cpp
 //   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
 //   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
@@ -51,12 +65,16 @@
 //   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/fact_check_probe.exe
 
 #include "td/telegram/MessageEntity.h"
+#include "td/telegram/MessageEntity.hpp"
+#include "td/telegram/Version.h"
 #include "td/telegram/td_api.h"
 #include "td/telegram/telegram_api.h"
 
 #include "td/utils/Slice.h"
 #include "td/utils/common.h"
 #include "td/utils/misc.h"
+#include "td/utils/tl_helpers.h"
+#include "td/utils/tl_parsers.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -70,12 +88,23 @@
 // them and `#define class struct` would break the `template <class StorerT>`
 // lines. The probe is built with `-fno-access-control` instead.
 #include "td/telegram/FactCheck.h"
+#include "td/telegram/FactCheck.hpp"
 
 namespace {
 
 using td::Slice;
 using td::string;
 using td::vector;
+
+// `LogEventParser` without the `Global` context: the storer/parser wrappers all
+// call `G()`, and `UserId::parse` (reached through `FormattedText`) needs
+// `version()` to pick the 8-byte branch.
+struct VersionedParser : td::TlParser {
+  using td::TlParser::TlParser;
+  td::int32 version() const {
+    return static_cast<td::int32>(td::Version::Next) - 1;
+  }
+};
 
 string read_all(const char *path) {
   std::ifstream in(path, std::ios::binary);
@@ -364,6 +393,22 @@ int main(int argc, char **argv) {
       auto lhs = make_fact_check(parse_spec(&tokens[1]));
       auto rhs = make_fact_check(parse_spec(&tokens[separator + 1]));
       std::printf("eq eq=%d\n", static_cast<int>(lhs == rhs));
+    } else if (command == "st") {
+      auto fact_check = make_fact_check(parse_spec(&tokens[1]));
+      auto bytes = td::serialize(fact_check);
+      std::printf("st len=%zu bytes=%s\n", bytes.size(), render_hex(bytes).c_str());
+    } else if (command == "p") {
+      auto raw = decode_hex(tokens[1]);
+      VersionedParser parser{td::Slice(raw)};
+      td::FactCheck fact_check;
+      td::parse(fact_check, parser);
+      parser.fetch_end();
+      long long error_pos = parser.get_error() == nullptr ? -1 : static_cast<long long>(parser.get_error_pos());
+      std::printf("p ok=%d errpos=%lld left=%zu need=%d hash=%lld country=%s text=%s ents=%s\n",
+                  static_cast<int>(parser.get_error() == nullptr), error_pos, parser.get_left_len(),
+                  static_cast<int>(fact_check.need_check_), static_cast<long long>(fact_check.hash_),
+                  render_hex(fact_check.country_code_).c_str(), render_hex(fact_check.text_.text).c_str(),
+                  render_entities(fact_check.text_.entities).c_str());
     } else {
       std::fprintf(stderr, "bad command\n");
       return 2;

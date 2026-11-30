@@ -20,7 +20,9 @@
 #![allow(dead_code)]
 
 use crate::telegram_dependencies::Dependencies;
-use crate::telegram_formatted_text::{get_formatted_text, Entity, EntityType, FormattedText};
+use crate::telegram_formatted_text::{
+    get_formatted_text, parse_message_entities, store_message_entities, Entity, EntityType, FormattedText,
+};
 use crate::tl_binary::{TlReader, TlWriter};
 
 /// `td::UserId::MAX_USER_ID`.
@@ -125,45 +127,5 @@ fn entity_type_name(type_: EntityType) -> &'static str {
         EntityType::Strikethrough => "Strikethrough",
         EntityType::Spoiler => "Spoiler",
         EntityType::Code => "Code",
-    }
-}
-
-/// `td::parse(vector<MessageEntity>)` (`tl_helpers.h:167-176`): the count is a
-/// `uint32` and the guard compares it against the remaining bytes, not the
-/// element size. A type outside the six judged kinds records an error and stops
-/// (unmeasured: the other 18 `MessageEntity::Type` values carry their own
-/// conditional fields).
-fn parse_message_entities(reader: &mut TlReader) -> Vec<Entity> {
-    let size = reader.fetch_uint() as usize;
-    if reader.left_len() < size {
-        reader.set_error();
-        return Vec::new();
-    }
-    let mut entities = Vec::with_capacity(size);
-    for _ in 0..size {
-        let type_value = reader.fetch_int();
-        let offset = reader.fetch_int();
-        let length = reader.fetch_int();
-        let type_ = match EntityType::from_wire(type_value) {
-            Some(type_) => type_,
-            None => {
-                reader.set_error();
-                return entities;
-            }
-        };
-        entities.push(Entity { type_, offset, length });
-    }
-    entities
-}
-
-/// `td::store(vector<MessageEntity>)` with `MessageEntity::store`
-/// (`tl_helpers.h:155-161`, `MessageEntity.hpp:17-38`): only the six kinds the
-/// shared grammar builds, none of which carries a conditional field.
-fn store_message_entities(entities: &[Entity], writer: &mut TlWriter) {
-    writer.store_int(entities.len() as i32);
-    for entity in entities {
-        writer.store_int(entity.type_.wire_value());
-        writer.store_int(entity.offset);
-        writer.store_int(entity.length);
     }
 }

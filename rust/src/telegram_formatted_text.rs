@@ -13,6 +13,8 @@
 
 #![allow(dead_code)]
 
+use crate::tl_binary::{TlReader, TlWriter};
+
 /// `fix_formatted_text`'s server-side length limit.
 pub const TEXT_LENGTH_LIMIT: usize = 35000;
 
@@ -704,6 +706,21 @@ impl FormattedText {
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
     }
+
+    /// `FormattedText::store` (`td/telegram/MessageEntity.hpp:60-64`).
+    pub fn store(&self, writer: &mut TlWriter) {
+        writer.store_string(&self.text);
+        store_message_entities(&self.entities, writer);
+    }
+
+    /// `FormattedText::parse` (`td/telegram/MessageEntity.hpp:66-70`): the text,
+    /// the entities, then `remove_empty_entities` -- a zero-length entity on the
+    /// wire does not survive.
+    pub fn parse(&mut self, reader: &mut TlReader) {
+        self.text = reader.fetch_string();
+        self.entities = parse_message_entities(reader);
+        remove_empty_entities(&mut self.entities);
+    }
 }
 
 /// `fix_formatted_text(text, entities, allow_empty = true, allow_empty_string =
@@ -842,4 +859,45 @@ impl FormattedTextObject {
     pub fn from_formatted_text(text: &FormattedText) -> Self {
         Self { text: text.text.clone(), entities: text.entities.clone() }
     }
+}
+
+/// `td::store(vector<MessageEntity>)` with `MessageEntity::store`
+/// (`tdutils/td/utils/tl_helpers.h:155-161`, `td/telegram/MessageEntity.hpp:17-38`):
+/// only the six kinds the shared grammar builds, none of which carries a
+/// conditional field.
+pub fn store_message_entities(entities: &[Entity], writer: &mut TlWriter) {
+    writer.store_int(entities.len() as i32);
+    for entity in entities {
+        writer.store_int(entity.type_.wire_value());
+        writer.store_int(entity.offset);
+        writer.store_int(entity.length);
+    }
+}
+
+/// `td::parse(vector<MessageEntity>)` (`tl_helpers.h:167-176`): the count is a
+/// `uint32` and the guard compares it against the remaining bytes, not the
+/// element size. A type outside the six judged kinds records an error and stops
+/// (unmeasured: the other 18 `MessageEntity::Type` values carry their own
+/// conditional fields).
+pub fn parse_message_entities(reader: &mut TlReader) -> Vec<Entity> {
+    let size = reader.fetch_uint() as usize;
+    if reader.left_len() < size {
+        reader.set_error();
+        return Vec::new();
+    }
+    let mut entities = Vec::with_capacity(size);
+    for _ in 0..size {
+        let type_value = reader.fetch_int();
+        let offset = reader.fetch_int();
+        let length = reader.fetch_int();
+        let type_ = match EntityType::from_wire(type_value) {
+            Some(type_) => type_,
+            None => {
+                reader.set_error();
+                return entities;
+            }
+        };
+        entities.push(Entity { type_, offset, length });
+    }
+    entities
 }

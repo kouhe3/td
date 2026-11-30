@@ -90,6 +90,10 @@ const TEXT_COMPOSITION_STYLE_EXAMPLE_ID: i32 = -43329922;
 #[path = "../telegram_formatted_text.rs"]
 mod telegram_formatted_text;
 
+#[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
 use telegram_formatted_text::{
     get_formatted_text, Entity, EntityType, FormattedText, FormattedTextObject,
 };

@@ -16,6 +16,10 @@ mod script_tokens;
 mod telegram_formatted_text;
 
 #[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
+#[allow(dead_code)]
 #[path = "../telegram_business_chat_link.rs"]
 mod telegram_business_chat_link;
 
