@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=104 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=105 | status=running | date=2026-11-30
 
 ## 范围
 
@@ -432,3 +432,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | F432 | 全部 lane, 冻结树 | round 103 的 114 项快照入库：`docs/gate-7b16e6f16.json`（commit `7b16e6f16`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 179 s）；冻结树补 round 103 与快照行，门禁行已改「114 项 / 104 条 lane + 1 个 ledger」，任务表范围 T1–T178。 |
 | 2026-11-30 | F433, F434 | T179, 门禁, coverage-domain, 落点表, 冻结树 | round 104：`business_connected_bot`（`PASS cases=5 checks=1 lines=52`，0.42 s，5 cell + 3 派生预测，1 abort 对）。事实：bot id 原样存储、`is_valid` 才校验；wire 走 `businessBotRecipients`（user 只滤非法、重复保留）；td_api 只收 User dialog id、`allow_excluded` 硬编码 true；td_api 留空 device/location/date；`<<` 不打印这三个字段而 `==` 比它们。行为保持重构：`BusinessRecipients` 抽成共享模块`telegram_business_recipients.rs`，旧 lane `cases=6 checks=26 lines=100` 不变。变异 RED（`allow_excluded` 改 false） |
 | 2026-11-30 | F435 | 全部 lane, 冻结树 | round 104 的 115 项快照入库：`docs/gate-60feb5407.json`（commit `60feb5407`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 196 s）；冻结树补 round 104 与快照行，门禁行已改「115 项 / 105 条 lane + 1 个 ledger」，任务表范围 T1–T179。 |
+| 2026-11-30 | F436 | T180, 门禁, coverage-domain, 落点表, 冻结树 | round 105：`business_greeting_message`（`PASS cases=5 checks=0 lines=108`，0.18 s，5 cell + 3 派生预测，无 abort 对）。事实：wire 的 `no_activity_days/7*7` 夹到 `[7,28]`、整除向零截断（0/13→7、20→14、35→28、-8→7、INT32_MIN→7、INT32_MAX→28）；td_api 只收 {7,14,21,28}、否则整个对象回默认；`is_valid` = `0 < shortcut <= 1999999999`；wire recipients 只滤非法 user、重复保留。变异 RED（去掉 `/7*7` 截断） |
