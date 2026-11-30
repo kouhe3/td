@@ -18,6 +18,7 @@
 #![allow(dead_code)]
 
 use crate::telegram_dialog_id::{DialogId, DialogType, MAX_USER_ID};
+use crate::telegram_dependencies::Dependencies;
 
 /// `UserId::is_valid()`: `0 < id <= (1 << 40) - 1`.
 pub fn user_id_is_valid(id: i64) -> bool {
@@ -42,6 +43,17 @@ pub struct BusinessRecipients {
 }
 
 impl BusinessRecipients {
+    /// `add_dependencies`: `user_ids_` then `excluded_user_ids_`, both through
+    /// `Dependencies::add`, which filters invalid ids and dedupes.
+    pub fn add_dependencies(&self, dependencies: &mut Dependencies) {
+        for &id in &self.user_ids {
+            dependencies.add_user_id(id);
+        }
+        for &id in &self.excluded_user_ids {
+            dependencies.add_user_id(id);
+        }
+    }
+
     pub fn from_wire(
         users: &[i64],
         existing_chats: bool,

@@ -10,15 +10,15 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 535（4.7%） |
+| 已判（上界） | 553（4.8%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 10626（4.8%） |
+| 已判定义行数（上界） | 10835（4.9%） |
 
 ## 已判过的文件
 
 | 文件 | 定义 | 已判 | 占比 |
 |---|---:|---:|---:|
-| `td/telegram/MessageEntity.cpp` | 105 | 34 | 32.4% |
+| `td/telegram/MessageEntity.cpp` | 105 | 35 | 33.3% |
 | `td/telegram/NotificationManager.cpp` | 98 | 3 | 3.1% |
 | `td/telegram/TonWalletManager.cpp` | 96 | 2 | 2.1% |
 | `td/telegram/LanguagePackManager.cpp` | 68 | 5 | 7.4% |
@@ -51,6 +51,7 @@
 | `tdutils/td/utils/Hints.cpp` | 13 | 11 | 84.6% |
 | `td/mtproto/AuthData.cpp` | 12 | 11 | 91.7% |
 | `tdutils/td/utils/utf8.cpp` | 12 | 7 | 58.3% |
+| `td/telegram/Dependencies.cpp` | 11 | 10 | 90.9% |
 | `td/telegram/net/Proxy.cpp` | 11 | 5 | 45.5% |
 | `tdutils/td/utils/FileLog.cpp` | 11 | 2 | 18.2% |
 | `td/mtproto/TcpTransport.cpp` | 10 | 5 | 50.0% |
@@ -67,6 +68,7 @@
 | `td/telegram/net/PublicRsaKeySharedCdn.cpp` | 8 | 7 | 87.5% |
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
 | `td/mtproto/RSA.cpp` | 7 | 7 | 100.0% |
+| `td/telegram/BusinessRecipients.cpp` | 7 | 7 | 100.0% |
 | `td/telegram/EmojiGroup.cpp` | 7 | 5 | 71.4% |
 | `td/telegram/MediaAreaCoordinates.cpp` | 6 | 5 | 83.3% |
 | `td/telegram/Birthdate.cpp` | 5 | 5 | 100.0% |
@@ -90,6 +92,7 @@
 | `td/telegram/Dimensions.cpp` | 3 | 2 | 66.7% |
 | `td/telegram/ForumTopicIcon.cpp` | 3 | 3 | 100.0% |
 | `td/telegram/StickerType.cpp` | 3 | 3 | 100.0% |
+| `td/telegram/logevent/LogEventHelper.cpp` | 3 | 0 | 0.0% |
 | `td/telegram/net/PublicRsaKeySharedMain.cpp` | 3 | 3 | 100.0% |
 | `tdutils/td/utils/StringBuilder.cpp` | 3 | 2 | 66.7% |
 | `td/telegram/ActiveStoryState.cpp` | 2 | 2 | 100.0% |
@@ -192,6 +195,6 @@
 | `td/telegram/AttachMenuManager.cpp` | 21 |  |
 | `td/telegram/DialogId.cpp` | 21 | ☆ |
 | `td/telegram/InputInvoice.cpp` | 21 | ☆ |
-| … 另有 338 个 | | |
+| … 另有 335 个 | | |
 
-未判文件共 418 个；已判文件 89 个。
+未判文件共 415 个；已判文件 92 个。

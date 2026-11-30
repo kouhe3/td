@@ -12,6 +12,10 @@
 mod script_tokens;
 
 #[allow(dead_code)]
+#[path = "../telegram_dependencies.rs"]
+mod telegram_dependencies;
+
+#[allow(dead_code)]
 #[path = "../telegram_chat_theme.rs"]
 mod telegram_chat_theme;
 

@@ -17,6 +17,7 @@
 
 #![allow(dead_code)]
 
+use crate::telegram_dependencies::Dependencies;
 use crate::telegram_formatted_text::{get_formatted_text, Entity, FormattedText, FormattedTextObject};
 
 /// `td::td_api::factCheck::ID`.
@@ -67,6 +68,11 @@ impl FactCheck {
         self.country_code = old.country_code.clone();
         self.text = old.text.clone();
     }
+
+    /// `add_dependencies`: `add_formatted_text_dependencies`, which walks the
+    /// entities and adds each `entity.user_id`. The six grammar entity kinds
+    /// never carry one, so this is a no-op under the measured corpus.
+    pub fn add_dependencies(&self, _dependencies: &mut Dependencies) {}
 
     /// `get_fact_check_object(nullptr)`.
     pub fn get_fact_check_object(&self) -> Option<FactCheckObject> {

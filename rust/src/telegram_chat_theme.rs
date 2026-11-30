@@ -18,6 +18,8 @@
 
 #![allow(dead_code)]
 
+use crate::telegram_dependencies::Dependencies;
+
 /// `td::td_api::chatThemeEmoji::ID`.
 pub const CHAT_THEME_EMOJI_ID: i32 = -1863920197;
 
@@ -52,6 +54,10 @@ impl ChatTheme {
     pub fn is_gift(&self) -> bool {
         false
     }
+
+    /// `add_dependencies`: only a Gift theme adds anything, and a Gift theme
+    /// needs a live `Td` to construct -- unreachable here.
+    pub fn add_dependencies(&self, _dependencies: &mut Dependencies) {}
 
     /// `get_chat_theme_object(nullptr)` for the two reachable branches.
     pub fn get_chat_theme_object(&self) -> Option<ChatThemeEmojiObject> {

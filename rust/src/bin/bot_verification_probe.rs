@@ -12,6 +12,10 @@
 mod script_tokens;
 
 #[allow(dead_code)]
+#[path = "../telegram_dependencies.rs"]
+mod telegram_dependencies;
+
+#[allow(dead_code)]
 #[path = "../telegram_formatted_text.rs"]
 mod telegram_formatted_text;
 

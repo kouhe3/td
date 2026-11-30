@@ -24,6 +24,10 @@ use std::io::Write;
 mod script_tokens;
 
 #[allow(dead_code)]
+#[path = "../telegram_dependencies.rs"]
+mod telegram_dependencies;
+
+#[allow(dead_code)]
 #[path = "../telegram_dialog_id.rs"]
 mod telegram_dialog_id;
 

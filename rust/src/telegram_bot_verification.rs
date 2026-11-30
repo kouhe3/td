@@ -16,6 +16,7 @@
 
 #![allow(dead_code)]
 
+use crate::telegram_dependencies::Dependencies;
 use crate::telegram_formatted_text::{get_formatted_text, Entity, EntityType, FormattedText};
 
 /// `td::UserId::MAX_USER_ID`.
@@ -47,6 +48,12 @@ impl BotVerification {
     /// `is_valid()`.
     pub fn is_valid(&self) -> bool {
         0 < self.bot_user_id && self.bot_user_id <= MAX_USER_ID && self.icon != 0
+    }
+
+    /// `add_dependencies`: the bot id, then the same empty entity walk as
+    /// `FactCheck`.
+    pub fn add_dependencies(&self, dependencies: &mut Dependencies) {
+        dependencies.add_user_id(self.bot_user_id);
     }
 
     /// `operator<<`, raw bytes.
