@@ -8,6 +8,11 @@
 //! (`tl_storers.h:47-88`); a vector is an `int32` count followed by the
 //! elements (`tl_helpers.h:155-176`).
 //!
+//! `double` is not a TL scalar: `store(double)` falls back to
+//! `store_binary` (`tl_helpers.h:125-127`, `tl_storers.h:29-32`), a raw 8-byte
+//! `memcpy`, and `fetch_double` is the same `memcpy` behind `check_len`
+//! (`tl_parsers.h:98-107`). The bytes are the IEEE-754 pattern in host order.
+//!
 //! The reader mirrors `TlParser`'s state after an error: the first failure
 //! records the offset, zeroes `left_len` and points `data` at a static zero
 //! block (`tl_parsers.cpp:21-34`), so a truncated wire keeps parsing
@@ -46,6 +51,11 @@ impl TlWriter {
     }
 
     pub fn store_long(&mut self, value: i64) {
+        self.buf.extend_from_slice(&value.to_le_bytes());
+    }
+
+    /// `store(double)`: `store_binary`, i.e. the 8-byte pattern as-is.
+    pub fn store_double(&mut self, value: f64) {
         self.buf.extend_from_slice(&value.to_le_bytes());
     }
 
@@ -150,6 +160,15 @@ impl<'a> TlReader<'a> {
             return 0;
         }
         i64::from_le_bytes(self.data[self.pos - 8..self.pos].try_into().unwrap())
+    }
+
+    /// `fetch_double` (`tl_parsers.h:105-107`): `check_len` then a `memcpy`, so
+    /// a short read yields `0.0` instead of an error value.
+    pub fn fetch_double(&mut self) -> f64 {
+        if !self.check_len(8) {
+            return 0.0;
+        }
+        f64::from_le_bytes(self.data[self.pos - 8..self.pos].try_into().unwrap())
     }
 
     /// `fetch_string`, without `TlBufferParser`'s UTF-8 rewriting. The short

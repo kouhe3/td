@@ -19,6 +19,18 @@
 //                                      td/telegram/MediaAreaCoordinates.cpp:
 //                                      the constructors return before `init`,
 //                                      leaving six zeros and is_valid() false
+//   st <x> <y> <w> <h> <rot> <r>       MediaAreaCoordinates::store of the
+//                                      td_api-built object, hex-encoded
+//   p <wire-hex>                       MediaAreaCoordinates::parse, then
+//                                      `fetch_end`; prints the error offset,
+//                                      `is_valid()`, the print text as hex and
+//                                      the bytes a re-store would emit
+//
+// The wire face shows what the object face cannot: `store` writes the six
+// fields raw (no clamping, so a hand-written wire can carry `nan`, `1e300` or
+// `-0.0`), the flags are one `uint32` with bit 0 = `radius > 0.0`, and `parse`
+// hands the six doubles to `init`, so wire -> object -> wire is **not** the
+// identity. `END_PARSE_FLAGS` also rejects any bit above bit 0.
 //
 // Doubles come in as decimal text or `nan` / `inf` / `-inf`. Every double that
 // reaches the object is echoed as its 64-bit pattern first, so the narration
@@ -46,6 +58,7 @@
 
 #include "td/telegram/Dimensions.h"
 #include "td/telegram/MediaAreaCoordinates.h"
+#include "td/telegram/MediaAreaCoordinates.hpp"
 #include "td/telegram/td_api.h"
 #include "td/telegram/td_api_json.h"
 #include "td/telegram/telegram_api.h"
@@ -54,6 +67,8 @@
 #include "td/utils/Slice.h"
 #include "td/utils/StringBuilder.h"
 #include "td/utils/misc.h"
+#include "td/utils/tl_helpers.h"
+#include "td/utils/tl_parsers.h"
 
 #include <cstdio>
 #include <cstring>
@@ -126,6 +141,44 @@ unsigned long long bits(double value) {
   unsigned long long raw = 0;
   std::memcpy(&raw, &value, sizeof(raw));
   return raw;
+}
+
+string hex_bytes(const string &bytes) {
+  static const char *digits = "0123456789abcdef";
+  string result;
+  result.reserve(bytes.size() * 2);
+  for (auto byte : bytes) {
+    auto value = static_cast<unsigned char>(byte);
+    result.push_back(digits[value >> 4]);
+    result.push_back(digits[value & 15]);
+  }
+  return result;
+}
+
+string decode_hex(Slice token) {
+  if (token == "-") {
+    return string();
+  }
+  if (token.size() % 2 != 0) {
+    std::fprintf(stderr, "odd-length hex token\n");
+    std::exit(2);
+  }
+  string result;
+  result.reserve(token.size() / 2);
+  for (size_t i = 0; i < token.size(); i += 2) {
+    auto digit = [](char c) -> int {
+      if (c >= '0' && c <= '9') {
+        return c - '0';
+      }
+      if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+      }
+      std::fprintf(stderr, "bad hex digit\n");
+      std::exit(2);
+    };
+    result.push_back(static_cast<char>((digit(token[i]) << 4) | digit(token[i + 1])));
+  }
+  return result;
 }
 
 td::MediaAreaCoordinates make_coordinates(double x, double y, double w, double h, double rot, double radius) {
@@ -233,6 +286,26 @@ int main(int argc, char **argv) {
       td::telegram_api::object_ptr<td::telegram_api::mediaAreaCoordinates> tl;
       td::MediaAreaCoordinates coordinates(tl);
       print_coordinates(coordinates, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "tareanull");
+    } else if (command == "st") {
+      auto coordinates = make_coordinates(parse_double(tokens[1]), parse_double(tokens[2]),
+                                          parse_double(tokens[3]), parse_double(tokens[4]),
+                                          parse_double(tokens[5]), parse_double(tokens[6]));
+      auto bytes = td::serialize(coordinates);
+      std::printf("st len=%zu bytes=%s\n", bytes.size(), hex_bytes(bytes).c_str());
+    } else if (command == "p") {
+      auto raw = decode_hex(tokens[1]);
+      td::TlParser parser{Slice(raw)};
+      td::MediaAreaCoordinates coordinates;
+      td::parse(coordinates, parser);
+      parser.fetch_end();
+      td::StringBuilder sb;
+      sb << coordinates;
+      auto restore = td::serialize(coordinates);
+      long long error_pos = parser.get_error() == nullptr ? -1 : static_cast<long long>(parser.get_error_pos());
+      std::printf("p ok=%d errpos=%lld left=%zu valid=%d print=%s restore=%s\n",
+                  static_cast<int>(parser.get_error() == nullptr), error_pos, parser.get_left_len(),
+                  static_cast<int>(coordinates.is_valid()), hex_bytes(sb.as_cslice().str()).c_str(),
+                  hex_bytes(restore).c_str());
     } else if (command == "eq") {
       auto lhs = make_coordinates(parse_double(tokens[1]), parse_double(tokens[2]), parse_double(tokens[3]),
                                  parse_double(tokens[4]), parse_double(tokens[5]), parse_double(tokens[6]));

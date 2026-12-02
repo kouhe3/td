@@ -17,9 +17,13 @@ Criteria:
   (d) `--selftest`: hand-computed cells pinning the pair-zeroing, the clamp, the
       rotation normalisation, the recomputed flags and the binary `1e-6`
       equality boundary.
+  (e) the wire face: `st`'s bytes byte for byte and `p`'s
+      ok/errpos/left/valid/print/restore fields — including the cases where
+      wire -> object -> wire is not the identity (`nan`, `1e300`, `-0.0`, a
+      radius that clamps to 0, an unknown flag bit).
 
-Not covered (return conditions in F239): `store`/`parse` (TL storer) and the
-other geometry-adjacent value types (`PhotoSizeSource`, `PhotoSizeType`).
+Not covered: the other geometry-adjacent value types (`PhotoSizeSource`,
+`PhotoSizeType`) and `td::MediaArea`, whose constructors need a live `Td`.
 """
 
 from __future__ import annotations
@@ -85,6 +89,32 @@ CASES = [
             "eq -1 20 30 40 45 5 0 20 30 40 45 5",
         ],
     ),
+    (
+        "wire",
+        [
+            "st 10 20 30 40 0 0",
+            "st 10 20 30 40 45 5",
+            "st 10 20 30 40 -90 -1",
+            "st nan inf -inf 10 45 5",
+            "st -0 10 20 30 45 5",
+            "st 1e300 0 1 1 0 0",
+            "st 10 20 30 40 360.0000001 5",
+            "st 1.5 2.5 3.5 4.5 0 7",
+            "p 00000000000000000000f83f00000000000004400000000000000c4000000000000012400000000000000000",
+            "p 01000000000000000000f83f00000000000004400000000000000c4000000000000012400000000000e07040"
+            "0000000000001c40",
+            "p 02000000000000000000f83f00000000000004400000000000000c4000000000000012400000000000000000",
+            "p 00000000000000000000f83f00000000000004400000000000000c400000000000001240",
+            "p 01000000000000000000f83f00000000000004400000000000000c4000000000000012400000000000000000",
+            "p 01000000000000000000f83f00000000000004400000000000000c4000000000000012400000000000000000"
+            "000000000000f87f",
+            "p 00000000000000000000f87f00000000000004400000000000000c4000000000000012400000000000000000",
+            "p 000000009c7500883ce4377e00000000000004400000000000000c4000000000000012400000000000000000",
+            "p 00000000000000000000008000000000000004400000000000000c4000000000000012400000000000000000",
+            "p 00000000000000000000f83f00000000000004400000000000000c4000000000000012400000000000000000",
+            "p -",
+        ],
+    ),
 ]
 
 CHECK_CASES = ["obj_invalid", "input_invalid"]
@@ -93,7 +123,7 @@ CHECK_CASES = ["obj_invalid", "input_invalid"]
 # rules the corpus is built on, so a broken harness cannot pass by comparing two
 # equally broken outputs.
 # The null-pointer prediction is evaluated over the rows, not pinned by index.
-DERIVED_CELLS = 1
+DERIVED_CELLS = 2
 
 SELFTEST_CELLS = [
     ("dimensions", 0, "dim w=100 h=200 px=20000 print=(100, 200)"),
@@ -151,6 +181,47 @@ SELFTEST_CELLS = [
     ("equality", 2, "eq eq=0 ne=1"),
     ("equality", 4, "eq eq=1 ne=0"),
     ("equality", 5, "eq eq=1 ne=0"),
+    (
+        "wire",
+        0,
+        "st len=44 bytes=00000000000000000000244000000000000034400000000000003e400000000000004440"
+        "0000000000000000",
+    ),
+    (
+        "wire",
+        2,
+        "st len=44 bytes=00000000000000000000244000000000000034400000000000003e400000000000004440"
+        "0000000000e07040",
+    ),
+    (
+        "wire",
+        4,
+        "st len=52 bytes=01000000"
+        "0000000000000080"
+        "0000000000002440"
+        "0000000000003440"
+        "0000000000003e40"
+        "0000000000804640"
+        "0000000000001440",
+    ),
+    (
+        "wire",
+        10,
+        "p ok=0 errpos=4 left=0 valid=0 "
+        "print=41726561506f736974696f6e5b302e3030303030302c20302e3030303030302c20302e3030303030302c"
+        "20302e3030303030302c20302e3030303030302c20302e3030303030305d "
+        "restore=00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "00000000",
+    ),
+    (
+        "wire",
+        13,
+        "p ok=1 errpos=-1 left=0 valid=1 "
+        "print=41726561506f736974696f6e5b312e3530303030302c20322e3530303030302c20332e3530303030302c"
+        "20342e3530303030302c20302e3030303030302c20302e3030303030305d "
+        "restore=00000000000000000000f83f00000000000004400000000000000c4000000000000012400000"
+        "000000000000",
+    ),
 ]
 
 
@@ -238,6 +309,25 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
                 ok = False
     if null_seen != 2:
         print(f"CHECK FAIL null branch: expected 2 rows, got {null_seen}")
+        ok = False
+
+    # Derived prediction (wire): the flags are one `uint32` whose bit 0 is
+    # exactly `radius > 0`, so a `st` row is either 44 bytes with a zero word or
+    # 52 bytes with the word `01000000`, and the hex is twice the length.
+    wire_seen = 0
+    for row in cpp_lines.get("wire", []):
+        if not row.startswith("st len="):
+            continue
+        wire_seen += 1
+        _, length_field, bytes_field = row.split(" ")
+        length = int(length_field[len("len=") :])
+        payload = bytes_field[len("bytes=") :]
+        expected_word = {44: "00000000", 52: "01000000"}.get(length)
+        if expected_word is None or payload[:8] != expected_word or len(payload) != 2 * length:
+            print(f"CHECK FAIL wire flags: {row!r}")
+            ok = False
+    if wire_seen != 8:
+        print(f"CHECK FAIL wire flags: expected 8 st rows, got {wire_seen}")
         ok = False
 
     if ok:

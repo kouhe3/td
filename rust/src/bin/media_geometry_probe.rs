@@ -20,6 +20,11 @@
 //   * the TL constructor drops the incoming flags, and the input getter
 //     recomputes them from `radius > 0`;
 //   * `operator==` compares each field with `|delta| < 1e-6`.
+//
+// Wire face (`st`/`p`, F480): `store` writes one `uint32` of flags (bit 0 =
+// `radius > 0.0`) and then the six doubles raw — `parse` is the side that
+// clamps, so wire -> object -> wire is not the identity. Any flag bit above 0
+// is an `END_PARSE_FLAGS` error recorded right after the four flag bytes.
 
 use std::io::Write;
 
@@ -27,7 +32,12 @@ use std::io::Write;
 #[path = "../script_tokens.rs"]
 mod script_tokens;
 
+#[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
 use script_tokens::{split_tokens, trim_line};
+use tl_binary::{TlReader, TlWriter};
 
 struct Dimensions {
     width: u16,
@@ -126,10 +136,75 @@ impl Coordinates {
             && (self.rotation - other.rotation).abs() < 1e-6
             && (self.radius - other.radius).abs() < 1e-6
     }
+
+    /// `MediaAreaCoordinates::store`: `uint32` flags with bit 0 =
+    /// `radius_ > 0.0`, then the six fields raw. No clamping here.
+    fn store(&self, writer: &mut TlWriter) {
+        let mut flags: u32 = 0;
+        if self.radius > 0.0 {
+            flags |= 1;
+        }
+        writer.store_uint(flags);
+        writer.store_double(self.x);
+        writer.store_double(self.y);
+        writer.store_double(self.width);
+        writer.store_double(self.height);
+        writer.store_double(self.rotation);
+        if flags & 1 != 0 {
+            writer.store_double(self.radius);
+        }
+    }
+
+    /// `MediaAreaCoordinates::parse`: flags, five doubles, the optional radius,
+    /// then `init`. `END_PARSE_FLAGS` rejects every bit above bit 0 and records
+    /// the error at the offset right after the flags.
+    fn parse(reader: &mut TlReader) -> Coordinates {
+        let flags = reader.fetch_uint();
+        let has_radius = flags & 1 != 0;
+        if flags & !1u32 != 0 {
+            reader.set_error();
+        }
+        let x = reader.fetch_double();
+        let y = reader.fetch_double();
+        let width = reader.fetch_double();
+        let height = reader.fetch_double();
+        let rotation = reader.fetch_double();
+        let radius = if has_radius { reader.fetch_double() } else { 0.0 };
+        Coordinates::init(x, y, width, height, rotation, radius)
+    }
 }
 
 fn bits(value: f64) -> String {
     format!("{:016x}", value.to_bits())
+}
+
+fn hex_bytes(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(DIGITS[(byte >> 4) as usize] as char);
+        out.push(DIGITS[(byte & 15) as usize] as char);
+    }
+    out
+}
+
+fn decode_hex(token: &[u8]) -> Vec<u8> {
+    if token == b"-" {
+        return Vec::new();
+    }
+    if token.len() % 2 != 0 {
+        eprintln!("odd-length hex token");
+        std::process::exit(2);
+    }
+    let mut out = Vec::with_capacity(token.len() / 2);
+    for pair in token.chunks(2) {
+        let text = std::str::from_utf8(pair).unwrap();
+        out.push(u8::from_str_radix(text, 16).unwrap_or_else(|_| {
+            eprintln!("bad hex digit");
+            std::process::exit(2);
+        }));
+    }
+    out
 }
 
 fn bits_of(values: [f64; 6]) -> String {
@@ -288,6 +363,43 @@ fn main() {
                 );
                 let equal = lhs.equal(&rhs);
                 let _ = writeln!(out, "eq eq={} ne={}", equal as u8, !equal as u8);
+            }
+            b"st" => {
+                let coordinates = Coordinates::init(
+                    parse_double(tokens[1]),
+                    parse_double(tokens[2]),
+                    parse_double(tokens[3]),
+                    parse_double(tokens[4]),
+                    parse_double(tokens[5]),
+                    parse_double(tokens[6]),
+                );
+                let mut writer = TlWriter::new();
+                coordinates.store(&mut writer);
+                let bytes = writer.into_bytes();
+                let _ = writeln!(out, "st len={} bytes={}", bytes.len(), hex_bytes(&bytes));
+            }
+            b"p" => {
+                let wire = decode_hex(tokens[1]);
+                let mut reader = TlReader::new(&wire);
+                let coordinates = Coordinates::parse(&mut reader);
+                reader.fetch_end();
+                let mut writer = TlWriter::new();
+                coordinates.store(&mut writer);
+                let restore = writer.into_bytes();
+                let error_pos = match reader.error_pos() {
+                    Some(pos) => pos as i64,
+                    None => -1,
+                };
+                let _ = writeln!(
+                    out,
+                    "p ok={} errpos={} left={} valid={} print={} restore={}",
+                    reader.ok() as u8,
+                    error_pos,
+                    reader.left_len(),
+                    coordinates.is_valid() as u8,
+                    hex_bytes(coordinates.render().as_bytes()),
+                    hex_bytes(&restore)
+                );
             }
             other => {
                 eprintln!("unknown command {}", String::from_utf8_lossy(other));
