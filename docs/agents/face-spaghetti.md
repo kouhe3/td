@@ -303,6 +303,7 @@
 | 快照（119 项，round 108） | `docs/gate-2cd8045bf.json`：commit `2cd8045bf`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 357 s（F446） |
 | 快照（120 项，round 109） | `docs/gate-9d081ad8f.json`：commit `9d081ad8f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 216 s（F449） |
 | 快照（120 项，round 110） | `docs/gate-27044ec14.json`：commit `27044ec14`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 193 s（F452；项数与 round 109 同为 120，本轮只扩 lane） |
+| 快照（122 项，round 120） | `docs/gate-4a6ebb26a.json`：commit `4a6ebb26a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 290 s（F486；`media_geometry` 加 `MediaArea` 的 8 类载荷与 `AddVenueType` 版本分支，25 cell / 4 abort 对，无新 lane） |
 | 快照（122 项，round 119） | `docs/gate-e63c7b929.json`：commit `e63c7b929`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 275 s（F483；`media_geometry` 加 wire 面 21 cell，无新 lane；普查脚本 `tools/wire_scan.py` 入库，F481） |
 | 快照（122 项，round 118） | `docs/gate-8fb91881e.json`：commit `8fb91881e`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 203 s（F479；扩 `business_recipients`，`ChatTheme` 的 wire 面记 blocked，F477） |
 | 快照（122 项，round 117） | `docs/gate-018e436a1.json`：commit `018e436a1`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 197 s（F475；扩 `fact_check`，无新 lane） |
