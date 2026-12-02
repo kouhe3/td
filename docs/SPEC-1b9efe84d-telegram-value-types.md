@@ -18,6 +18,7 @@
 | C++ 源（`FormattedDate`） | `td/telegram/FormattedDate.{h,cpp,hpp}`（193 + 40 + 24 行）：两条 `get_formatted_date`（`date_format` 字符串 / `td_api::DateTimeFormattingType`）、七 bool 构造器、`get_date_time_formatting_type_object`、`get_input_message_entity_formatted_date`、`get_input_text_date`、`operator==` 与 `operator<<`；`date_flags` 是六位掩码（Relative 1 / ShortTime 2 / LongTime 4 / ShortDate 8 / LongDate 16 / DayOfWeek 32） |
 | C++ 源（`ReactionType`） | `td/telegram/ReactionType.{h,cpp}`（101 + 236 行）：一个字符串编码四态（`""` / emoji / `#` + base64(8 B LE i64) / `$`）、两个解码构造器（`telegram_api::Reaction` / `td_api::ReactionType`）、`paid()`、三条出口（`get_input_reaction` / `get_reaction_type_object` / `get_update_default_reaction_type`）、`get_hash`、`get_reaction_types_hash`、`operator<` 与 `operator<<`；**头文件里没有 `Td`** |
 | C++ 源（`ChatReactions`） | `td/telegram/ChatReactions.{h,cpp}`（`store`/`parse` 在 `.hpp:12-51`）：五位 flags + 可选 `vector<ReactionType>`（`int32` count + 每元素字符串）+ 可选 `int32` limit；struct 字段全公开，`empty()` 只看 `reaction_types_` / `allow_all_regular_` / `paid_reactions_available_`；读侧的 count 守卫在 `tdutils/td/utils/tl_helpers.h:165-175` |
+| C++ 源（`DialogFilter`） | `td/telegram/DialogFilter.{h,cpp}`（`store`/`parse` 在 `.hpp:16-108`）：16 位 flags（5 位由数据算出）+ filter id + title `FormattedText` + 三组 `InputDialogId` + color id；`parse` 末尾 `keep_only_custom_emoji` 只留 `CustomEmoji` 实体；字段全私有（探针用 `-fno-access-control`） |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -33,6 +34,7 @@ uv run python tools/dialog_id_diff.py --selftest    # 7 case + 4 check / 199 行
 uv run python tools/topic_id_diff.py --selftest     # 5 case（4 + 1 abort）/ 34 行语料 / 56 行输出，0.4 s
 uv run python tools/formatted_date_diff.py --selftest  # 7 case / 101 行语料 / 188 行输出，0.30 s
 uv run python tools/reaction_type_diff.py --selftest    # 11 case + 3 check / 103 行语料 / 184 行输出，1.1 s
+uv run python tools/dialog_filter_diff.py --selftest    # 1 case / 16 行语料 / 30 行输出，0.04 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
@@ -61,6 +63,7 @@ uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check 
 | `dialog_photo`（照片面，只判不碰 `FileManager` 的 11 个函数） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：这半没有 CHECK 路径） | 9 case / 88 行 | F270–F273 |
 | `formatted_date`（日期格式化：两条解析路径 + 三条映射出口） | narration 逐行 + FLOOR + 22 条手算 cell，**无 abort 对**（唯一的 `UNREACHABLE` 不可达） | 7 case / 101 行语料 / 188 行输出 | F282–F285 |
 | `reaction_type`（反应类型：四种编码 + 两条解码 + 三条出口 + 两个 hash，含 emoji 分支；外加 `ChatReactions` 的 wire 面） | narration 逐行 + FLOOR + **一组 abort 对**（`#zz` / `#abc` 各撞一条 CHECK，正常 custom 为对照）+ 23 条手算 cell + **8 条 `hashlib` 反算 cell** + `cr`/`crp` 的向量形状（`int32` count + 每元素字符串、count 守卫、limit、空元素不能回写） | 11 case + 3 check / 103 行语料 / 184 行输出 | F287–F290、F298–F300、F487–F488 |
+| `dialog_filter`（聊天文件夹：16 位 flags + 标题实体 + 三组 `InputDialogId` + color） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：`store`/`parse` 没有 CHECK 路径）+ 2 条派生预测；`parse` 的 `keep_only_custom_emoji` 与 `color_id != -1` 是判据核心 | 1 case / 16 行语料 / 30 行输出 | F493–F494 |
 | `sticker_format`（枚举映射：`StickerFormat` 九函数） | narration 逐行 + FLOOR + 九条 abort 对 + 手算 cell | 6 case + 9 check / 66 行语料 / 120 行输出 | F302–F303、F306 |
 | `user_privacy_setting`（枚举映射：四张 14 行映射 + nullptr 的 400） | narration 逐行 + FLOOR + 两条 abort 对 + 34 条手算 cell（含结构断言） | 5 case + 2 check / 52 行语料 / 86 行输出 | F304–F305、F307 |
 
