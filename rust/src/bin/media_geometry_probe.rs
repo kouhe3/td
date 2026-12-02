@@ -188,6 +188,318 @@ fn hex_bytes(bytes: &[u8]) -> String {
     out
 }
 
+/// `Location` (`td/telegram/Location.h:80-121`): flags `is_empty`/`has_access_hash`/
+/// `has_horizontal_accuracy`, then latitude and longitude, then the optional
+/// access hash and accuracy. `parse` calls `G()->add_location_access_hash` when
+/// the access-hash flag is set, which has no `Global` here.
+#[derive(Clone)]
+struct Location {
+    is_empty: bool,
+    latitude: f64,
+    longitude: f64,
+    access_hash: i64,
+    accuracy: f64,
+}
+
+impl Default for Location {
+    fn default() -> Self {
+        Self { is_empty: true, latitude: 0.0, longitude: 0.0, access_hash: 0, accuracy: 0.0 }
+    }
+}
+
+impl Location {
+    fn store(&self, writer: &mut TlWriter) {
+        let mut flags: u32 = 0;
+        if self.is_empty {
+            flags |= 1;
+        }
+        if self.access_hash != 0 {
+            flags |= 2;
+        }
+        if self.accuracy > 0.0 {
+            flags |= 4;
+        }
+        writer.store_uint(flags);
+        writer.store_double(self.latitude);
+        writer.store_double(self.longitude);
+        if self.access_hash != 0 {
+            writer.store_long(self.access_hash);
+        }
+        if self.accuracy > 0.0 {
+            writer.store_double(self.accuracy);
+        }
+    }
+
+    fn parse(reader: &mut TlReader) -> Location {
+        let flags = reader.fetch_uint();
+        let is_empty = flags & 1 != 0;
+        let has_access_hash = flags & 2 != 0;
+        let has_accuracy = flags & 4 != 0;
+        if flags & !7u32 != 0 {
+            reader.set_error();
+        }
+        let latitude = reader.fetch_double();
+        let longitude = reader.fetch_double();
+        let access_hash = if has_access_hash {
+            let value = reader.fetch_long();
+            assert!(false, "Location::parse reaches G()->add_location_access_hash");
+            value
+        } else {
+            0
+        };
+        let accuracy = if has_accuracy { reader.fetch_double() } else { 0.0 };
+        Location { is_empty, latitude, longitude, access_hash, accuracy }
+    }
+}
+
+/// `Venue` (`td/telegram/Venue.h:68-91`): the Location, then four strings, then
+/// `type_` — which `parse` reads only from `Version::AddVenueType` (14) on.
+struct Venue {
+    location: Location,
+    title: Vec<u8>,
+    address: Vec<u8>,
+    provider: Vec<u8>,
+    id: Vec<u8>,
+    kind: Vec<u8>,
+}
+
+impl Default for Venue {
+    fn default() -> Self {
+        Self {
+            location: Location::default(),
+            title: Vec::new(),
+            address: Vec::new(),
+            provider: Vec::new(),
+            id: Vec::new(),
+            kind: Vec::new(),
+        }
+    }
+}
+
+impl Venue {
+    const ADD_VENUE_TYPE: i32 = 14;
+
+    fn store(&self, writer: &mut TlWriter) {
+        self.location.store(writer);
+        writer.store_string(&self.title);
+        writer.store_string(&self.address);
+        writer.store_string(&self.provider);
+        writer.store_string(&self.id);
+        writer.store_string(&self.kind);
+    }
+
+    fn parse(reader: &mut TlReader, version: i32) -> Venue {
+        let location = Location::parse(reader);
+        let title = reader.fetch_string();
+        let address = reader.fetch_string();
+        let provider = reader.fetch_string();
+        let id = reader.fetch_string();
+        let kind = if version >= Self::ADD_VENUE_TYPE { reader.fetch_string() } else { Vec::new() };
+        Venue { location, title, address, provider, id, kind }
+    }
+}
+
+/// `MediaArea::GeoPointAddress` (`td/telegram/MediaArea.hpp:16-66`) — note that
+/// `is_empty()` looks at the country code **only**.
+#[derive(Default)]
+struct Address {
+    country: Vec<u8>,
+    state: Vec<u8>,
+    city: Vec<u8>,
+    street: Vec<u8>,
+}
+
+impl Address {
+    fn is_empty(&self) -> bool {
+        self.country.is_empty()
+    }
+
+    fn store(&self, writer: &mut TlWriter) {
+        let mut flags: u32 = 0;
+        if !self.country.is_empty() {
+            flags |= 1;
+        }
+        if !self.state.is_empty() {
+            flags |= 2;
+        }
+        if !self.city.is_empty() {
+            flags |= 4;
+        }
+        if !self.street.is_empty() {
+            flags |= 8;
+        }
+        writer.store_uint(flags);
+        if !self.country.is_empty() {
+            writer.store_string(&self.country);
+        }
+        if !self.state.is_empty() {
+            writer.store_string(&self.state);
+        }
+        if !self.city.is_empty() {
+            writer.store_string(&self.city);
+        }
+        if !self.street.is_empty() {
+            writer.store_string(&self.street);
+        }
+    }
+
+    fn parse(reader: &mut TlReader) -> Address {
+        let flags = reader.fetch_uint();
+        let has_country = flags & 1 != 0;
+        let has_state = flags & 2 != 0;
+        let has_city = flags & 4 != 0;
+        let has_street = flags & 8 != 0;
+        if flags & !15u32 != 0 {
+            reader.set_error();
+        }
+        Address {
+            country: if has_country { reader.fetch_string() } else { Vec::new() },
+            state: if has_state { reader.fetch_string() } else { Vec::new() },
+            city: if has_city { reader.fetch_string() } else { Vec::new() },
+            street: if has_street { reader.fetch_string() } else { Vec::new() },
+        }
+    }
+}
+
+/// `MediaArea` (`td/telegram/MediaArea.hpp:70-166`). Five flag bits, the type
+/// `int32`, the coordinates, the per-type payload, then the optional address.
+struct MediaArea {
+    type_: i32,
+    dark: bool,
+    flipped: bool,
+    old: bool,
+    coordinates: Coordinates,
+    location: Location,
+    address: Address,
+    venue: Venue,
+    dialog_id: i64,
+    message_id: i64,
+    input_query_id: i64,
+    input_result_id: Vec<u8>,
+    reaction: Vec<u8>,
+    url: Vec<u8>,
+    temperature: f64,
+    color: i32,
+}
+
+impl MediaArea {
+    fn is_valid(&self) -> bool {
+        self.type_ != 0
+    }
+
+    fn store(&self, writer: &mut TlWriter) {
+        let has_input_query_id = self.input_query_id != 0;
+        let has_address = !self.address.is_empty();
+        // `STORE_FLAG` order: has_input_query_id, is_dark, is_flipped,
+        // is_old_message, has_address.
+        let mut flags: u32 = 0;
+        if has_input_query_id {
+            flags |= 1;
+        }
+        if self.dark {
+            flags |= 2;
+        }
+        if self.flipped {
+            flags |= 4;
+        }
+        if self.old {
+            flags |= 8;
+        }
+        if has_address {
+            flags |= 16;
+        }
+        writer.store_uint(flags);
+        writer.store_int(self.type_);
+        self.coordinates.store(writer);
+        match self.type_ {
+            1 => self.location.store(writer),
+            2 => {
+                self.venue.store(writer);
+                if has_input_query_id {
+                    writer.store_long(self.input_query_id);
+                    writer.store_string(&self.input_result_id);
+                }
+            }
+            3 => {
+                assert!(!self.reaction.is_empty(), "ReactionType::store CHECK(!is_empty())");
+                writer.store_string(&self.reaction);
+            }
+            4 => {
+                writer.store_long(self.dialog_id);
+                writer.store_long(self.message_id);
+            }
+            5 | 7 => writer.store_string(&self.url),
+            6 => {
+                writer.store_double(self.temperature);
+                writer.store_string(&self.url);
+                writer.store_int(self.color);
+            }
+            _ => panic!("UNREACHABLE(): MediaArea::store with Type::None"),
+        }
+        if has_address {
+            self.address.store(writer);
+        }
+    }
+
+    fn parse(reader: &mut TlReader, version: i32) -> MediaArea {
+        let flags = reader.fetch_uint();
+        let has_input_query_id = flags & 1 != 0;
+        let dark = flags & 2 != 0;
+        let flipped = flags & 4 != 0;
+        let old = flags & 8 != 0;
+        let has_address = flags & 16 != 0;
+        if flags & !31u32 != 0 {
+            reader.set_error();
+        }
+        let type_ = reader.fetch_int();
+        let coordinates = Coordinates::parse(reader);
+        let mut area = MediaArea {
+            type_,
+            dark,
+            flipped,
+            old,
+            coordinates,
+            location: Location::default(),
+            address: Address::default(),
+            venue: Venue::default(),
+            dialog_id: 0,
+            message_id: 0,
+            input_query_id: 0,
+            input_result_id: Vec::new(),
+            reaction: Vec::new(),
+            url: Vec::new(),
+            temperature: 0.0,
+            color: 0,
+        };
+        match type_ {
+            1 => area.location = Location::parse(reader),
+            2 => {
+                area.venue = Venue::parse(reader, version);
+                if has_input_query_id {
+                    area.input_query_id = reader.fetch_long();
+                    area.input_result_id = reader.fetch_string();
+                }
+            }
+            3 => area.reaction = reader.fetch_string(),
+            4 => {
+                area.dialog_id = reader.fetch_long();
+                area.message_id = reader.fetch_long();
+            }
+            5 | 7 => area.url = reader.fetch_string(),
+            6 => {
+                area.temperature = reader.fetch_double();
+                area.url = reader.fetch_string();
+                area.color = reader.fetch_int();
+            }
+            _ => reader.set_error(),
+        }
+        if has_address {
+            area.address = Address::parse(reader);
+        }
+        area
+    }
+}
+
 fn decode_hex(token: &[u8]) -> Vec<u8> {
     if token == b"-" {
         return Vec::new();
@@ -254,21 +566,209 @@ fn parse_int(token: &[u8]) -> i32 {
     std::str::from_utf8(token).unwrap().parse().unwrap()
 }
 
+fn parse_i64(token: &[u8]) -> i64 {
+    std::str::from_utf8(token).unwrap().parse().unwrap()
+}
+
+/// `mas <type> <dark> <flip> <old> <hasaddr> <x> <y> <w> <h> <rot> <r> <payload...>`
+/// — the token layout of the oracle's builder.
+fn build_media_area(tokens: &[&[u8]]) -> MediaArea {
+    let type_ = parse_int(tokens[1]);
+    let has_address = tokens[5] == b"1";
+    let mut area = MediaArea {
+        type_,
+        dark: tokens[2] == b"1",
+        flipped: tokens[3] == b"1",
+        old: tokens[4] == b"1",
+        coordinates: Coordinates::default(),
+        location: Location::default(),
+        address: Address::default(),
+        venue: Venue::default(),
+        dialog_id: 0,
+        message_id: 0,
+        input_query_id: 0,
+        input_result_id: Vec::new(),
+        reaction: Vec::new(),
+        url: Vec::new(),
+        temperature: 0.0,
+        color: 0,
+    };
+    let mut i = 6;
+    area.coordinates = Coordinates::init(
+        parse_double(tokens[i]),
+        parse_double(tokens[i + 1]),
+        parse_double(tokens[i + 2]),
+        parse_double(tokens[i + 3]),
+        parse_double(tokens[i + 4]),
+        parse_double(tokens[i + 5]),
+    );
+    i += 6;
+    match type_ {
+        1 => {
+            area.location = Location {
+                is_empty: false,
+                latitude: parse_double(tokens[i]),
+                longitude: parse_double(tokens[i + 1]),
+                access_hash: 0,
+                accuracy: parse_double(tokens[i + 2]),
+            };
+            i += 3;
+        }
+        2 => {
+            area.venue = Venue {
+                location: Location {
+                    is_empty: false,
+                    latitude: parse_double(tokens[i]),
+                    longitude: parse_double(tokens[i + 1]),
+                    access_hash: 0,
+                    accuracy: parse_double(tokens[i + 2]),
+                },
+                title: decode_hex(tokens[i + 3]),
+                address: decode_hex(tokens[i + 4]),
+                provider: decode_hex(tokens[i + 5]),
+                id: decode_hex(tokens[i + 6]),
+                kind: decode_hex(tokens[i + 7]),
+            };
+            area.input_query_id = parse_i64(tokens[i + 8]);
+            area.input_result_id = decode_hex(tokens[i + 9]);
+            i += 10;
+        }
+        3 => {
+            area.reaction = decode_hex(tokens[i]);
+            i += 1;
+        }
+        4 => {
+            area.dialog_id = parse_i64(tokens[i]);
+            area.message_id = parse_i64(tokens[i + 1]);
+            i += 2;
+        }
+        5 => {
+            area.url = decode_hex(tokens[i]);
+            i += 1;
+        }
+        6 => {
+            area.temperature = parse_double(tokens[i]);
+            area.url = decode_hex(tokens[i + 1]);
+            area.color = parse_int(tokens[i + 2]);
+            i += 3;
+        }
+        7 => {
+            area.url = decode_hex(tokens[i]);
+            i += 1;
+        }
+        _ => {}
+    }
+    if has_address {
+        area.address = Address {
+            country: decode_hex(tokens[i]),
+            state: decode_hex(tokens[i + 1]),
+            city: decode_hex(tokens[i + 2]),
+            street: decode_hex(tokens[i + 3]),
+        };
+    }
+    area
+}
+
+fn print_media_area_store(area: &MediaArea, out: &mut std::io::Stdout) {
+    let mut writer = TlWriter::new();
+    area.store(&mut writer);
+    let bytes = writer.into_bytes();
+    let _ = writeln!(
+        out,
+        "mas type={} valid={} len={} bytes={}",
+        area.type_,
+        area.is_valid() as u8,
+        bytes.len(),
+        hex_bytes(&bytes)
+    );
+}
+
+fn print_media_area_parse(tag: &str, wire: &[u8], version: i32, out: &mut std::io::Stdout) {
+    let mut reader = TlReader::new(wire);
+    let area = MediaArea::parse(&mut reader, version);
+    reader.fetch_end();
+    let error_pos = match reader.error_pos() {
+        Some(pos) => pos as i64,
+        None => -1,
+    };
+    // `store` ends in `UNREACHABLE()` outside [Location, StarGift], so a bad
+    // type cannot be re-stored; the column stays `-` instead of aborting.
+    let restore = if (1..=7).contains(&area.type_) {
+        let mut writer = TlWriter::new();
+        area.store(&mut writer);
+        hex_bytes(&writer.into_bytes())
+    } else {
+        "-".to_string()
+    };
+    let _ = writeln!(
+        out,
+        "{} ok={} errpos={} left={} valid={} type={} restore={}",
+        tag,
+        reader.ok() as u8,
+        error_pos,
+        reader.left_len(),
+        area.is_valid() as u8,
+        area.type_,
+        restore
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut out = std::io::stdout();
     if args.len() == 3 && args[1] == "--check" {
         let coordinates = Coordinates::init(10.0, 20.0, 0.0, 40.0, 0.0, 0.0);
-        let _ = writeln!(out, "before valid={}", coordinates.is_valid() as u8);
-        out.flush().unwrap();
         match args[2].as_str() {
             "obj_invalid" => {
+                let _ = writeln!(out, "before valid={}", coordinates.is_valid() as u8);
+                out.flush().unwrap();
                 assert!(coordinates.is_valid(), "get_area_position_object CHECK(is_valid())");
                 let _ = writeln!(out, "after={}", coordinates.json());
             }
             "input_invalid" => {
+                let _ = writeln!(out, "before valid={}", coordinates.is_valid() as u8);
+                out.flush().unwrap();
                 assert!(coordinates.is_valid(), "get_input_media_area_coordinates CHECK(is_valid())");
                 let _ = writeln!(out, "after flags={}", coordinates.input_flags());
+            }
+            "ma_none" => {
+                // `MediaArea::store` ends in `UNREACHABLE()` for `Type::None`.
+                let _ = writeln!(out, "before type=0");
+                out.flush().unwrap();
+                let area = MediaArea {
+                    type_: 0,
+                    dark: false,
+                    flipped: false,
+                    old: false,
+                    coordinates: Coordinates::default(),
+                    location: Location::default(),
+                    address: Address::default(),
+                    venue: Venue::default(),
+                    dialog_id: 0,
+                    message_id: 0,
+                    input_query_id: 0,
+                    input_result_id: Vec::new(),
+                    reaction: Vec::new(),
+                    url: Vec::new(),
+                    temperature: 0.0,
+                    color: 0,
+                };
+                let mut writer = TlWriter::new();
+                area.store(&mut writer);
+                let _ = writeln!(out, "after len={}", writer.len());
+            }
+            "loc_access" => {
+                // Location flags bit 1 -> `G()->add_location_access_hash`.
+                let _ = writeln!(out, "before");
+                out.flush().unwrap();
+                let mut wire = vec![0u8; 4];
+                wire.extend_from_slice(&1i32.to_le_bytes()); // type = Location
+                wire.extend_from_slice(&[0u8; 44]); // coordinates
+                wire.extend_from_slice(&2u32.to_le_bytes()); // has_access_hash
+                wire.extend_from_slice(&[0u8; 24]); // latitude, longitude, access_hash
+                let mut reader = TlReader::new(&wire);
+                let _area = MediaArea::parse(&mut reader, i32::MAX);
+                let _ = writeln!(out, "after");
             }
             _ => {
                 eprintln!("unknown check case");
@@ -400,6 +900,18 @@ fn main() {
                     hex_bytes(coordinates.render().as_bytes()),
                     hex_bytes(&restore)
                 );
+            }
+            b"mas" => {
+                let area = build_media_area(&tokens);
+                print_media_area_store(&area, &mut out);
+            }
+            b"map" => {
+                let wire = decode_hex(tokens[1]);
+                print_media_area_parse("map", &wire, i32::MAX, &mut out);
+            }
+            b"mapold" => {
+                let wire = decode_hex(tokens[1]);
+                print_media_area_parse("mapold", &wire, Venue::ADD_VENUE_TYPE - 1, &mut out);
             }
             other => {
                 eprintln!("unknown command {}", String::from_utf8_lossy(other));

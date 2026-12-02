@@ -21,6 +21,10 @@ Criteria:
       ok/errpos/left/valid/print/restore fields — including the cases where
       wire -> object -> wire is not the identity (`nan`, `1e300`, `-0.0`, a
       radius that clamps to 0, an unknown flag bit).
+  (f) the MediaArea wire face: `mas` bytes and `map`/`mapold`'s fields — the
+      eight payload shapes, the address that a store drops when only the
+      country is empty, an unknown type, a truncated Location, and the
+      `AddVenueType` branch that `mapold` skips.
 
 Not covered: the other geometry-adjacent value types (`PhotoSizeSource`,
 `PhotoSizeType`) and `td::MediaArea`, whose constructors need a live `Td`.
@@ -115,15 +119,51 @@ CASES = [
             "p -",
         ],
     ),
+    (
+        "media_area",
+        [
+            "mas 1 0 0 0 0 10 20 30 40 0 0 1.5 2.5 3.5",
+            "mas 1 1 1 1 0 nan inf 0 0 -90 -1 0 0 0",
+            "mas 2 0 0 0 1 10 20 30 40 0 0 1.5 2.5 0.5 6162 6364 6566 6768 6869 0 - 7a 62 63 64",
+            "mas 2 0 0 0 0 10 20 30 40 0 0 1.5 2.5 0 6162 - - - - 99 6a",
+            "mas 3 0 0 0 0 10 20 30 40 0 0 266263",
+            "mas 4 0 0 0 0 10 20 30 40 0 0 123 -456",
+            "mas 5 0 0 0 0 10 20 30 40 0 0 68747470",
+            "mas 6 0 0 0 0 10 20 30 40 0 0 12.5 41 7",
+            "mas 7 0 0 0 0 10 20 30 40 0 0 78",
+            "mas 5 0 0 0 1 10 20 30 40 0 0 78 - 62 63 64",
+            "map 000000000100000000000000000000000000244000000000000034400000000000003e400000000000004440"
+            "000000000000000004000000000000000000f83f0000000000000440",
+            "map 000000000300000000000000000000000000244000000000000034400000000000003e400000000000004440"
+            "000000000000000003266263",
+            "map 000000000400000000000000000000000000244000000000000034400000000000003e400000000000004440"
+            "00000000000000007b0000000000000038feffffffffffff",
+            "map 000000000600000000000000000000000000244000000000000034400000000000003e400000000000004440"
+            "000000000000000000000000000029400141000007000000",
+            "map 100000000200000000000000000000000000244000000000000034400000000000003e400000000000004440"
+            "000000000000000004000000000000000000f83f0000000000000440000000000000e03f026162000263640002"
+            "65660002676800026869000f000000017a0000016200000163000001640000",
+            "mapold 100000000200000000000000000000000000244000000000000034400000000000003e4000000000000"
+            "04440000000000000000004000000000000000000f83f0000000000000440000000000000e03f0261620002636"
+            "4000265660002676800026869000f000000017a0000016200000163000001640000",
+            "map 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "00000000000000000000000000",
+            "map 0000000009000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            "00000000000000000000000000",
+            "map 100000000500000000000000000000000000000000000000000000000000"
+            "000000000000000000000000000000000000000000000178000006000000"
+            "01630000",
+        ],
+    ),
 ]
 
-CHECK_CASES = ["obj_invalid", "input_invalid"]
+CHECK_CASES = ["obj_invalid", "input_invalid", "ma_none", "loc_access"]
 
 # Hand-computed cells: (case, 0-based line index, expected text). They lock the
 # rules the corpus is built on, so a broken harness cannot pass by comparing two
 # equally broken outputs.
 # The null-pointer prediction is evaluated over the rows, not pinned by index.
-DERIVED_CELLS = 2
+DERIVED_CELLS = 3
 
 SELFTEST_CELLS = [
     ("dimensions", 0, "dim w=100 h=200 px=20000 print=(100, 200)"),
@@ -221,6 +261,25 @@ SELFTEST_CELLS = [
         "20342e3530303030302c20302e3030303030302c20302e3030303030305d "
         "restore=00000000000000000000f83f00000000000004400000000000000c4000000000000012400000"
         "000000000000",
+    ),
+    (
+        "media_area",
+        0,
+        "mas type=1 valid=1 len=80 bytes="
+        "000000000100000000000000000000000000244000000000000034400000000000003e400000000000004440"
+        "000000000000000004000000000000000000f83f00000000000004400000000000000c40",
+    ),
+    (
+        "media_area",
+        16,
+        "map ok=0 errpos=52 left=0 valid=0 type=0 restore=-",
+    ),
+    (
+        "media_area",
+        18,
+        "map ok=0 errpos=64 left=0 valid=1 type=5 restore="
+        "000000000500000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000001780000",
     ),
 ]
 
@@ -328,6 +387,28 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
             ok = False
     if wire_seen != 8:
         print(f"CHECK FAIL wire flags: expected 8 st rows, got {wire_seen}")
+        ok = False
+
+    # Derived prediction (media_area): every `mas` row is valid and its hex is
+    # twice `len`; `restore` is `-` exactly when the type is outside
+    # [Location, StarGift], because `store` is `UNREACHABLE()` there.
+    area_seen = 0
+    for row in cpp_lines.get("media_area", []):
+        if row.startswith("mas "):
+            area_seen += 1
+            length = int(row.split("len=")[1].split(" ")[0])
+            payload = row.split("bytes=")[1]
+            if len(payload) != 2 * length or " valid=1 " not in row:
+                print(f"CHECK FAIL media_area store: {row!r}")
+                ok = False
+        elif row.startswith(("map ", "mapold ")):
+            type_value = int(row.split("type=")[1].split(" ")[0])
+            stored = not row.endswith("restore=-")
+            if stored != (1 <= type_value <= 7):
+                print(f"CHECK FAIL media_area restore gate: {row!r}")
+                ok = False
+    if area_seen != 10:
+        print(f"CHECK FAIL media_area store: expected 10 mas rows, got {area_seen}")
         ok = False
 
     if ok:

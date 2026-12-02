@@ -55,7 +55,7 @@ uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check 
 | `message_search_filter`（搜索过滤器） | narration 逐行 + FLOOR + 七条 abort 对 + 手算 cell | 6 case + 7 check / 202 行 | F259–F262 |
 | `photo_size_source`（文件来源） | narration 逐行 + FLOOR + 四条 abort 对 + 手算 cell | 8 case + 4 check / 114 行 | F254–F257 |
 | `notification_sound`（通知声音） | narration 逐行（原始字节）+ FLOOR + 两条 abort 对 + 手算 cell | 9 case + 2 check / 134 行 | F249–F252 |
-| `media_geometry`（`Dimensions` + `MediaAreaCoordinates`） | narration 逐行（64 位位型 + 六位小数 + `areaPosition` JSON）+ wire 面（`st` 逐字节、`p` 的 ok/errpos/valid/print/restore）+ FLOOR + 两条 abort 对 + 手算 cell | 4 case + 2 check / 144 行 | F239–F242、F480–F482 |
+| `media_geometry`（`Dimensions` + `MediaAreaCoordinates` + `MediaArea`） | narration 逐行（64 位位型 + 六位小数 + `areaPosition` JSON）+ wire 面（坐标的 `st`/`p`、`MediaArea` 的 `mas`/`map`/`mapold`）+ FLOOR + 四条 abort 对 + 手算 cell | 5 case + 4 check / 182 行 | F239–F242、F480–F482、F484–F485 |
 | `top_dialog_category`（枚举映射：`TopDialogCategory` + `NotificationGroupType`） | narration 逐行 + FLOOR + 八条 abort 对 + 手算 cell | 6 case + 8 check / 96 行 | F264–F267 |
 | `dialog_photo`（照片面，只判不碰 `FileManager` 的 11 个函数） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：这半没有 CHECK 路径） | 9 case / 88 行 | F270–F273 |
 | `formatted_date`（日期格式化：两条解析路径 + 三条映射出口） | narration 逐行 + FLOOR + 22 条手算 cell，**无 abort 对**（唯一的 `UNREACHABLE` 不可达） | 7 case / 101 行语料 / 188 行输出 | F282–F285 |
