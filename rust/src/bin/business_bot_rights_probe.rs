@@ -15,8 +15,68 @@ mod script_tokens;
 #[path = "../telegram_business_bot_rights.rs"]
 mod telegram_business_bot_rights;
 
+#[allow(dead_code)]
+#[path = "../tl_binary.rs"]
+mod tl_binary;
+
 use script_tokens::{split_tokens, trim_line};
 use telegram_business_bot_rights::BusinessBotRights;
+use tl_binary::{TlReader, TlWriter};
+
+/// `BusinessBotRights::store` (`BusinessBotRights.hpp:15-40`): one `uint32`,
+/// bit `i` = the `i`-th flag in declaration order. Nothing else follows.
+fn store(rights: &BusinessBotRights, writer: &mut TlWriter) {
+    let mut word: u32 = 0;
+    for (index, flag) in rights.flags.iter().enumerate() {
+        if *flag {
+            word |= 1 << index;
+        }
+    }
+    writer.store_uint(word);
+}
+
+/// `BusinessBotRights::parse`: the same `uint32`, then `END_PARSE_FLAGS`
+/// rejects every bit above the 14th — after the flags were already copied.
+fn parse(reader: &mut TlReader) -> BusinessBotRights {
+    let word = reader.fetch_uint();
+    let mut flags = [false; 14];
+    for (index, flag) in flags.iter_mut().enumerate() {
+        *flag = (word >> index) & 1 != 0;
+    }
+    if word & !((1u32 << 14) - 1) != 0 {
+        reader.set_error();
+    }
+    BusinessBotRights::from_wire(flags)
+}
+
+fn hex_bytes(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(DIGITS[(byte >> 4) as usize] as char);
+        out.push(DIGITS[(byte & 15) as usize] as char);
+    }
+    out
+}
+
+fn decode_hex(token: &[u8]) -> Vec<u8> {
+    if token == b"-" {
+        return Vec::new();
+    }
+    if token.len() % 2 != 0 {
+        eprintln!("odd-length hex token");
+        std::process::exit(2);
+    }
+    let mut out = Vec::with_capacity(token.len() / 2);
+    for pair in token.chunks(2) {
+        let text = std::str::from_utf8(pair).unwrap();
+        out.push(u8::from_str_radix(text, 16).unwrap_or_else(|_| {
+            eprintln!("bad hex digit");
+            std::process::exit(2);
+        }));
+    }
+    out
+}
 
 fn parse_i64(token: &[u8]) -> i64 {
     let mut value: i64 = 0;
@@ -136,6 +196,35 @@ fn main() {
                     (lhs == rhs) as u8,
                     render_flags(&lhs_flags),
                     render_flags(&rhs_flags)
+                );
+            }
+            b"st" => {
+                let flags = parse_flags(tokens[1]);
+                let rights = BusinessBotRights::from_wire(flags);
+                let mut writer = TlWriter::new();
+                store(&rights, &mut writer);
+                let bytes = writer.into_bytes();
+                println!("st flags={} len={} bytes={}", render_flags(&flags), bytes.len(), hex_bytes(&bytes));
+            }
+            b"p" => {
+                let raw = decode_hex(tokens[1]);
+                let mut reader = TlReader::new(&raw);
+                let rights = parse(&mut reader);
+                reader.fetch_end();
+                let mut writer = TlWriter::new();
+                store(&rights, &mut writer);
+                let restore = writer.into_bytes();
+                let error_pos = match reader.error_pos() {
+                    Some(pos) => pos as i64,
+                    None => -1,
+                };
+                println!(
+                    "p ok={} errpos={} left={} flags={} restore={}",
+                    reader.ok() as u8,
+                    error_pos,
+                    reader.left_len(),
+                    rights.flags_string(),
+                    hex_bytes(&restore)
                 );
             }
             _ => {

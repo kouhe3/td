@@ -18,6 +18,9 @@
 //   wirenull                  constructor from a null wire object
 //   tdnull                    constructor from a null td_api object
 //   eq <flags14> ;; <flags14> operator== between two wire-constructed values
+//   st <flags14>              BusinessBotRights::store (the flag word only)
+//   p <wire-hex>              BusinessBotRights::parse; prints ok/errpos/left,
+//                             the 14 flags and the bytes a re-store emits
 //
 // `<flags14>` is exactly 14 `0`/`1` characters in declaration order:
 //   reply read delete_sent delete_received edit_name edit_bio edit_photo
@@ -41,6 +44,7 @@
 //   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/business_bot_rights_probe.exe
 
 #include "td/telegram/BusinessBotRights.h"
+#include "td/telegram/BusinessBotRights.hpp"
 
 #include "td/telegram/td_api.h"
 #include "td/telegram/telegram_api.h"
@@ -48,6 +52,8 @@
 #include "td/utils/Slice.h"
 #include "td/utils/StringBuilder.h"
 #include "td/utils/misc.h"
+#include "td/utils/tl_helpers.h"
+#include "td/utils/tl_parsers.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -109,6 +115,44 @@ bool parse_flag(Slice token) {
   }
   std::fprintf(stderr, "bad flag\n");
   std::exit(2);
+}
+
+string hex_bytes(const string &bytes) {
+  static const char *digits = "0123456789abcdef";
+  string result;
+  result.reserve(bytes.size() * 2);
+  for (auto byte : bytes) {
+    auto value = static_cast<unsigned char>(byte);
+    result.push_back(digits[value >> 4]);
+    result.push_back(digits[value & 15]);
+  }
+  return result;
+}
+
+string decode_hex(Slice token) {
+  if (token == "-") {
+    return string();
+  }
+  if (token.size() % 2 != 0) {
+    std::fprintf(stderr, "odd-length hex token\n");
+    std::exit(2);
+  }
+  string result;
+  result.reserve(token.size() / 2);
+  for (size_t i = 0; i < token.size(); i += 2) {
+    auto digit = [](char c) -> int {
+      if (c >= '0' && c <= '9') {
+        return c - '0';
+      }
+      if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+      }
+      std::fprintf(stderr, "bad hex digit\n");
+      std::exit(2);
+    };
+    result.push_back(static_cast<char>((digit(token[i]) << 4) | digit(token[i + 1])));
+  }
+  return result;
 }
 
 td::int64 parse_i64(Slice token) {
@@ -293,6 +337,23 @@ int main(int argc, char **argv) {
       td::BusinessBotRights rhs(rhs_wire);
       std::printf("eq eq=%d a=%s b=%s\n", static_cast<int>(lhs == rhs), lhs_flags.render().c_str(),
                   rhs_flags.render().c_str());
+    } else if (command == "st") {
+      auto flags = Flags::parse(tokens[1]);
+      auto wire = make_wire(flags, 0);
+      td::BusinessBotRights rights(wire);
+      auto bytes = td::serialize(rights);
+      std::printf("st flags=%s len=%zu bytes=%s\n", flags.render().c_str(), bytes.size(), hex_bytes(bytes).c_str());
+    } else if (command == "p") {
+      auto raw = decode_hex(tokens[1]);
+      td::TlParser parser{Slice(raw)};
+      td::BusinessBotRights rights;
+      td::parse(rights, parser);
+      parser.fetch_end();
+      long long error_pos = parser.get_error() == nullptr ? -1 : static_cast<long long>(parser.get_error_pos());
+      auto restore = td::serialize(rights);
+      std::printf("p ok=%d errpos=%lld left=%zu flags=%s restore=%s\n",
+                  static_cast<int>(parser.get_error() == nullptr), error_pos, parser.get_left_len(),
+                  td_flags(rights).c_str(), hex_bytes(restore).c_str());
     } else {
       std::fprintf(stderr, "bad command\n");
       return 2;

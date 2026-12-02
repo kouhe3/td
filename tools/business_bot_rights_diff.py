@@ -26,12 +26,18 @@ Criteria:
   (b) FLOOR: a second oracle run prints the same lines;
   (c) no abort pair: the file has no `CHECK`/`UNREACHABLE` and the grammar has
       no aborting input;
-  (d) `--selftest`: hand-pinned cells plus three derived predictions over every
+  (d) `--selftest`: hand-pinned cells plus five derived predictions over every
       row -- the td_api and wire object builders echo the input flags
       positionally with `flags_ = 0`, the print string is the documented
-      name list, and `eq` is the flags' equality.
+      name list, `eq` is the flags' equality, `st` is the four-byte flag word,
+      and `p`'s restore keeps the 14 bits `parse` copied before
+      `END_PARSE_FLAGS`;
+  (e) the wire face (`st`/`p`): one `uint32`, bit `i` = the `i`-th flag; a bit
+      above the 14th is an `END_PARSE_FLAGS` error at offset 4 **after** the
+      flags were already copied, so `p ff7f0000` reports `ok=0` yet
+      `flags=11111111111111` and restores `ff3f0000`.
 
-Unmeasured (printed below): `store`/`parse` (off-lane TL round trips).
+Nothing is unmeasured.
 """
 
 from __future__ import annotations
@@ -106,6 +112,24 @@ CASES = [
         "skips",
         ["# comment", "", "   # indented", f"wire {SINGLES[0]}", "", f"eq {ZERO} ;; {ZERO}"],
     ),
+    (
+        "storer",
+        [
+            f"st {ZERO}",
+            f"st {ONES}",
+            f"st {SINGLES[0]}",
+            f"st {SINGLES[13]}",
+            f"st {ALTERNATING[0]}",
+            f"st {ALTERNATING[1]}",
+            "p 00000000",
+            "p ff3f0000",
+            "p 00400000",
+            "p ff7f0000",
+            "p 0000000000",
+            "p 0100",
+            "p -",
+        ],
+    ),
 ]
 
 CHECK_CASES = []
@@ -150,6 +174,10 @@ SELFTEST_CELLS = [
         f"td={TD_ID} tdflags={ZERO} in={INPUT_ID} inflags=0 inbools={ZERO}",
     ),
     ("eq", 1 + 1 + 3, f"eq eq=0 a={ONES} b={SINGLES[3]}"),
+    ("storer", 1, f"st flags={ONES} len=4 bytes=ff3f0000"),
+    ("storer", 5, f"st flags={ALTERNATING[1]} len=4 bytes=aa2a0000"),
+    ("storer", 9, f"p ok=0 errpos=4 left=0 flags={ONES} restore=ff3f0000"),
+    ("storer", 11, f"p ok=0 errpos=0 left=0 flags={ZERO} restore=00000000"),
 ]
 
 EXPECTED_ROWS = {
@@ -160,15 +188,13 @@ EXPECTED_ROWS = {
     "nulls": 2,
     "eq": 18,
     "skips": 2,
+    "storer": 13,
 }
 
-# Three derived predictions over every row, not single cells.
-DERIVED_CELLS = 3
+# Five derived predictions over every row, not single cells.
+DERIVED_CELLS = 5
 
-UNMEASURED = [
-    "store_parse: the TL storer/parser templates are off-lane; the 14 bools are "
-    "the whole state",
-]
+UNMEASURED = []
 
 
 def script_text(lines) -> str:
@@ -253,6 +279,32 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
         b = field(row, "b")
         if field(row, "eq") != ("1" if a == b else "0"):
             print(f"CHECK FAIL eq[{index}]: eq disagrees with the flags {row!r}")
+            ok = False
+
+    # Prediction 4 (storer): the store word is the 14 bits in declaration order,
+    # always 4 bytes.
+    def word_of(flags: str) -> int:
+        return sum(1 << index for index, bit in enumerate(flags) if bit == "1")
+
+    for index, row in enumerate(cpp_lines.get("storer", [])):
+        if not row.startswith("st "):
+            continue
+        flags = field(row, "flags")
+        if field(row, "len") != "4" or field(row, "bytes") != word_of(flags).to_bytes(4, "little").hex():
+            print(f"CHECK FAIL storer[{index}]: store is not the flag word {row!r}")
+            ok = False
+
+    # Prediction 5 (storer): a parse succeeded exactly when `errpos` is -1, and
+    # the re-store keeps the 14 bits `parse` copied before `END_PARSE_FLAGS`.
+    for index, row in enumerate(cpp_lines.get("storer", [])):
+        if not row.startswith("p "):
+            continue
+        if (field(row, "errpos") == "-1") != (field(row, "ok") == "1"):
+            print(f"CHECK FAIL storer[{index}]: errpos disagrees with ok {row!r}")
+            ok = False
+        restored = int.from_bytes(bytes.fromhex(field(row, "restore")), "little") & 0x3FFF
+        if restored != word_of(field(row, "flags")):
+            print(f"CHECK FAIL storer[{index}]: restore disagrees with the flags {row!r}")
             ok = False
 
     if ok:
