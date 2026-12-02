@@ -303,6 +303,7 @@
 | 快照（119 项，round 108） | `docs/gate-2cd8045bf.json`：commit `2cd8045bf`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 357 s（F446） |
 | 快照（120 项，round 109） | `docs/gate-9d081ad8f.json`：commit `9d081ad8f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 216 s（F449） |
 | 快照（120 项，round 110） | `docs/gate-27044ec14.json`：commit `27044ec14`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 193 s（F452；项数与 round 109 同为 120，本轮只扩 lane） |
+| 快照（123 项，round 123） | `docs/gate-688136c5f.json`：commit `688136c5f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 259 s（F495；**新 lane `dialog_filter`**，`cases=1 lines=30`；ledger 556 → 563，F494 勘误） |
 | 快照（122 项，round 122） | `docs/gate-dc607dc5f.json`：commit `dc607dc5f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 194 s（F492；`business_bot_rights` 加 14 位 flags wire，16 cell，`unmeasured` 清空，无新 lane） |
 | 快照（122 项，round 121） | `docs/gate-82c12d2da.json`：commit `82c12d2da`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 197 s（F489；`reaction_type` 加 `ChatReactions` 的 vector wire，23+8 cell，无新 lane） |
 | 快照（122 项，round 120） | `docs/gate-4a6ebb26a.json`：commit `4a6ebb26a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 290 s（F486；`media_geometry` 加 `MediaArea` 的 8 类载荷与 `AddVenueType` 版本分支，25 cell / 4 abort 对，无新 lane） |
