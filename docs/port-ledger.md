@@ -10,15 +10,15 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 556（4.8%） |
+| 已判（上界） | 563（4.9%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 10858（4.9%） |
+| 已判定义行数（上界） | 11310（5.1%） |
 
 ## 已判过的文件
 
 | 文件 | 定义 | 已判 | 占比 |
 |---|---:|---:|---:|
-| `td/telegram/MessageEntity.cpp` | 105 | 35 | 33.3% |
+| `td/telegram/MessageEntity.cpp` | 105 | 36 | 34.3% |
 | `td/telegram/NotificationManager.cpp` | 98 | 3 | 3.1% |
 | `td/telegram/TonWalletManager.cpp` | 96 | 2 | 2.1% |
 | `td/telegram/LanguagePackManager.cpp` | 68 | 5 | 7.4% |
@@ -28,7 +28,7 @@
 | `td/telegram/Td.cpp` | 45 | 10 | 22.2% |
 | `tdutils/td/utils/crypto.cpp` | 44 | 27 | 61.4% |
 | `td/telegram/SecureStorage.cpp` | 40 | 35 | 87.5% |
-| `td/telegram/DialogFilter.cpp` | 37 | 4 | 10.8% |
+| `td/telegram/DialogFilter.cpp` | 37 | 10 | 27.0% |
 | `td/telegram/TdDb.cpp` | 32 | 9 | 28.1% |
 | `td/telegram/SynchronousRequests.cpp` | 31 | 0 | 0.0% |
 | `tdutils/td/utils/port/path.cpp` | 30 | 11 | 36.7% |
