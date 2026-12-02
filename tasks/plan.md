@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=118 | status=running | date=2026-11-30
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=119 | status=running | date=2026-12-02
 
 ## 范围
 
@@ -474,3 +474,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-11-30 | —（预注册，无实现） | T193, 台账, 门禁 | 预注册 round 118：`ChatTheme.hpp` 的 `store`/`parse`（F476）——`tl_binary` 第三个消费方。假设：与 round 116/117 一样，给 storer/parser 各套一个无 `Global` 的 `context()->td()` 假实现（`FakeGlobal` + 本地 12 行 `WithContext`），就能在 standalone 探针里实例化 `ChatTheme::store/parse` 并判 5 位 flags（`has_type`/`has_emoji`/`has_star_gift`/`has_light_theme`/`has_dark_theme`）、`has_type` 下 `Type` 的 int32、以及 **`parse` 的版本分支**（`parser.version() < Version::SupportGiftChatThemes`(55) 走旧布局：裸 `emoji` 串，非空即置 Emoji）。若被证伪（`StarGift`/`BackgroundInfo` 把 `Td` 拖进实例化图），改判可驱动的 `BusinessRecipients.hpp` 的 `store`/`parse`（7 位 flags + 两个 `vector<UserId>`），它同时是 `tl_binary` 的第三个消费方。plan gate 行 `round` 117 → 118。 |
 | 2026-11-30 | F477, F478 | T193, 门禁, 落点表, 冻结树 | round 118：`ChatTheme` 的 `store`/`parse` **被证伪为 blocked**（F477：`StarGift` 的 `context()->td()` 与 `BackgroundInfo` 的 `store_background(…, LogEventStorerCalcLength&)` 非模板签名），改判 `BusinessRecipients.hpp` 的 `store`/`parse`（F478，门禁仍 **122 项**）。`PASS cases=8 checks=26 lines=128`，`corpus md5=0e7cd9f5…`；`UserId::parse` 不校验 id（0/-5/2^40 原样保留）；两条变异 RED（去掉 `has_user_ids` 位 / parse 后过滤）；ledger 不动。 |
 | 2026-11-30 | F479 | 全部 lane, 冻结树 | round 118 的 **122 项**快照入库：`docs/gate-8fb91881e.json`（commit `8fb91881e`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`、约 203 s）；项数不变（扩 lane），`business_recipients` 行 `cases=6 lines=100 → cases=8 lines=128`；冻结树补 round 118 与快照行，旧的 round 117 行保留。 |
+| 2026-12-02 | —（预注册，无实现） | T194, 台账, 门禁 | 预注册 round 119：判 `td/telegram/MediaAreaCoordinates.hpp:15-56` 的 `store`/`parse`（F480），扩既有 `media_geometry` lane。假设：① wire = 一个 `uint32` flags（bit0 = `radius_ > 0.0`）、五个 `double`（`store_binary` 的 8 字节原样，`tl_helpers.h:125-127`）、可选 radius；② `store` 写对象字段、**不 clamp**，`parse` 末尾走 `init`，所以 wire → 对象 → wire 不是恒等（`nan`/`1e300`/`-0.0`/radius 归零）；③ `END_PARSE_FLAGS` 拒绝 bit0 以上的位，errpos 落在 flags 之后（4）。同轮把普查脚本 `tools/wire_scan.py` 入库（按**合格类名**而不按文件聚合，`--screen` 逐类 `-fsyntax-only`；不新增门禁项）。plan gate 行 `round` 118 → 119。 |
