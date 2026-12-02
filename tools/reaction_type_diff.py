@@ -19,6 +19,11 @@ Criteria:
   (d) `--selftest`: hand-computed cells -- `hash("")` and `hash("ok")` are the
       first eight md5 bytes big-endian, a custom hash is the document id, and
       paid sorts before everything.
+  (e) the `ChatReactions` wire face (`cr`/`crp`): the five flag bits, the
+      `vector<ReactionType>` (an `int32` count plus one string per reaction —
+      the shared `store_vector_len`/`fetch_vector_len` shape), the optional
+      limit, the corrupt-count guard, and the fact that a parsed empty element
+      cannot be re-stored (`ReactionType::store` CHECKs `!is_empty()`).
 
 The `emoji_hash` case closes what F288 left unmeasured: `remove_emoji_selectors`
 now calls the shared `rust/src/emoji.rs`, so `get_hash` / `get_reaction_types_hash`
@@ -180,6 +185,25 @@ CASES = [
             f"vechash e:{EMOJI_ZWJ}",
         ],
     ),
+    (
+        "chat_reactions",
+        [
+            "cr 0 0 0 0",
+            "cr 1 1 0 0",
+            "cr 0 0 0 100",
+            "cr 0 0 1 0 e:f09f918d",
+            "cr 0 0 0 0 e:f09f918d e:e29da4",
+            "cr 0 0 0 0 $",
+            "cr 1 0 0 7 e:61",
+            "crp 040000000100000000000000",
+            "crp 040000000200000001610000",
+            "crp 04000000ffffffff",
+            "crp 0000000000",
+            "crp 20000000",
+            "crp -",
+            "cr 0 1 0 0",
+        ],
+    ),
 ]
 
 # (case, expected exit is non-zero). `bad_b64` and `short_b64` hit the two CHECKs
@@ -253,6 +277,16 @@ SELFTEST_CELLS = [
     ("decode_telegram", 4, "print tl:emoji:24 str=- empty=1 custom=0 paid=0 empty reaction"),
     ("decode_td", 3, "print td:emoji:ff str=- empty=1 custom=0 paid=0 empty reaction"),
     ("decode_td", 6, "print td:emoji:24 str=- empty=1 custom=0 paid=0 empty reaction"),
+    ("chat_reactions", 0, "cr empty=1 len=4 bytes=00000000"),
+    ("chat_reactions", 1, "cr empty=0 len=4 bytes=03000000"),
+    (
+        "chat_reactions",
+        4,
+        "cr empty=0 len=20 bytes=040000000200000004f09f918d00000003e29da4",
+    ),
+    ("chat_reactions", 7, "crp ok=1 errpos=-1 left=0 empty=0 restore=-"),
+    ("chat_reactions", 9, "crp ok=0 errpos=8 left=0 empty=1 restore=00000000"),
+    ("chat_reactions", 13, "cr empty=1 len=4 bytes=02000000"),
 ]
 
 
@@ -267,6 +301,26 @@ def selftest(cpp_lines: dict[str, list[str]]) -> bool:
         if lines[index] != expected:
             print(f"CHECK FAIL {name}[{index}]: oracle={lines[index]!r} expected={expected!r}")
             ok = False
+
+    # Derived prediction (chat_reactions): the wire is `len` bytes exactly, an
+    # `empty=1` object has no reactions, no allow_all_regular and no paid flag
+    # (`empty()` ignores `allow_all_custom` and the limit), and `errpos` is `-1`
+    # exactly when the parse succeeded.
+    for row in cpp_lines.get("chat_reactions", []):
+        if row.startswith("cr "):
+            length = int(row.split("len=")[1].split(" ")[0])
+            payload = row.split("bytes=")[1]
+            if payload == "-" or len(payload) != 2 * length:
+                print(f"CHECK FAIL chat_reactions store: {row!r}")
+                ok = False
+            elif " empty=1 " in row and int.from_bytes(bytes.fromhex(payload[:8]), "little") & 0b10101 != 0:
+                print(f"CHECK FAIL chat_reactions empty flags: {row!r}")
+                ok = False
+        elif row.startswith("crp "):
+            succeeded = row.split("errpos=")[1].split(" ")[0] == "-1"
+            if succeeded != row.startswith("crp ok=1 "):
+                print(f"CHECK FAIL chat_reactions errpos: {row!r}")
+                ok = False
     if ok:
         print(f"  selftest {len(SELFTEST_CELLS)} cells OK")
     return ok

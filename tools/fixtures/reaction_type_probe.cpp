@@ -23,6 +23,13 @@
 //   upd <spec>                get_update_default_reaction_type() -> null or id
 //   vec <0|1> <spec>...       get_reaction_types_object(vec, paid_available)
 //   vechash <spec>...         get_reaction_types_hash(vec)
+//   cr <regular> <custom> <paid> <limit> <spec>...
+//                              ChatReactions::store; a vector of specs plus the
+//                              four scalar fields
+//   crp <wire-hex>             ChatReactions::parse; prints ok/errpos/left/
+//                              empty and the bytes a re-store would emit (`-`
+//                              when an element is empty, because
+//                              `ReactionType::store` CHECKs `!is_empty()`)
 //
 // Measured behaviour this probe encodes (docs/facts.md F287/F288):
 //   * one string encodes four states: empty, emoji, `#` + base64(8 B LE int64
@@ -49,11 +56,15 @@
 //   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/reaction_type_probe.exe
 
 #include "td/telegram/ReactionType.h"
+#include "td/telegram/ChatReactions.h"
+#include "td/telegram/ChatReactions.hpp"
 
 #include "td/telegram/td_api.h"
 #include "td/telegram/telegram_api.h"
 
 #include "td/utils/StringBuilder.h"
+#include "td/utils/tl_helpers.h"
+#include "td/utils/tl_parsers.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -451,6 +462,61 @@ int run_script(const char *script_path) {
       }
       std::printf("vechash %s %lld\n", args_text.c_str(),
                   static_cast<long long>(get_reaction_types_hash(types)));
+    } else if (cmd == "cr") {
+      if (tok.size() < 5) {
+        std::printf("reject cr argc=%zu\n", tok.size());
+        continue;
+      }
+      long long limit = 0;
+      if (!parse_i64(tok[4], limit)) {
+        std::printf("reject cr limit\n");
+        continue;
+      }
+      td::ChatReactions chat;
+      chat.allow_all_regular_ = tok[1] == "1";
+      chat.allow_all_custom_ = tok[2] == "1";
+      chat.paid_reactions_available_ = tok[3] == "1";
+      chat.reactions_limit_ = static_cast<td::int32>(limit);
+      bool ok = true;
+      for (size_t i = 5; i < tok.size(); i++) {
+        ReactionType value;
+        if (!make(tok[i], value)) {
+          ok = false;
+          break;
+        }
+        chat.reaction_types_.push_back(std::move(value));
+      }
+      if (!ok) {
+        std::printf("reject cr spec\n");
+        continue;
+      }
+      auto bytes = td::serialize(chat);
+      std::printf("cr empty=%d len=%zu bytes=%s\n", static_cast<int>(chat.empty()), bytes.size(),
+                  to_hex(bytes).c_str());
+    } else if (cmd == "crp") {
+      std::string raw;
+      if (tok.size() != 2 || !from_hex(tok[1], raw)) {
+        std::printf("reject crp argc=%zu\n", tok.size());
+        continue;
+      }
+      td::TlParser parser{td::Slice(raw)};
+      td::ChatReactions chat;
+      td::parse(chat, parser);
+      parser.fetch_end();
+      long long error_pos = parser.get_error() == nullptr ? -1 : static_cast<long long>(parser.get_error_pos());
+      bool can_store = true;
+      for (auto &value : chat.reaction_types_) {
+        if (value.is_empty()) {
+          can_store = false;
+        }
+      }
+      std::printf("crp ok=%d errpos=%lld left=%zu empty=%d restore=", static_cast<int>(parser.get_error() == nullptr),
+                  error_pos, parser.get_left_len(), static_cast<int>(chat.empty()));
+      if (can_store) {
+        std::printf("%s\n", to_hex(td::serialize(chat)).c_str());
+      } else {
+        std::printf("-\n");
+      }
     } else {
       std::printf("reject unknown=%s\n", cmd.c_str());
     }

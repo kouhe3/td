@@ -13,6 +13,11 @@
 //! `memcpy`, and `fetch_double` is the same `memcpy` behind `check_len`
 //! (`tl_parsers.h:98-107`). The bytes are the IEEE-754 pattern in host order.
 //!
+//! A `vector<T>` is an `int32` count then the elements (`tl_helpers.h:154-160`).
+//! Its reader is not a plain count: `td::parse(vector)` reads the count as
+//! `uint32` and refuses it when the remaining **byte** count is smaller
+//! (`tl_helpers.h:165-175`), leaving the vector untouched.
+//!
 //! The reader mirrors `TlParser`'s state after an error: the first failure
 //! records the offset, zeroes `left_len` and points `data` at a static zero
 //! block (`tl_parsers.cpp:21-34`), so a truncated wire keeps parsing
@@ -57,6 +62,11 @@ impl TlWriter {
     /// `store(double)`: `store_binary`, i.e. the 8-byte pattern as-is.
     pub fn store_double(&mut self, value: f64) {
         self.buf.extend_from_slice(&value.to_le_bytes());
+    }
+
+    /// `store(vector)`: the `int32` count; the caller writes the elements.
+    pub fn store_vector_len(&mut self, len: usize) {
+        self.store_int(len as i32);
     }
 
     /// `store_string` (`tl_storers.h:47-88`): the prefix is 1 byte below 254,
@@ -169,6 +179,18 @@ impl<'a> TlReader<'a> {
             return 0.0;
         }
         f64::from_le_bytes(self.data[self.pos - 8..self.pos].try_into().unwrap())
+    }
+
+    /// `parse(vector)`'s prefix: the count is read as `uint32` and refused when
+    /// the byte remainder is smaller than it, so a corrupt count cannot allocate
+    /// a huge vector.
+    pub fn fetch_vector_len(&mut self) -> Option<usize> {
+        let size = self.fetch_int() as u32 as usize;
+        if self.left_len() < size {
+            self.set_error();
+            return None;
+        }
+        Some(size)
     }
 
     /// `fetch_string`, without `TlBufferParser`'s UTF-8 rewriting. The short
