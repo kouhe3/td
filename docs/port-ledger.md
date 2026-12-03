@@ -10,15 +10,15 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 563（4.9%） |
+| 已判（上界） | 564（4.9%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 11310（5.1%） |
+| 已判定义行数（上界） | 11316（5.1%） |
 
 ## 已判过的文件
 
 | 文件 | 定义 | 已判 | 占比 |
 |---|---:|---:|---:|
-| `td/telegram/MessageEntity.cpp` | 105 | 36 | 34.3% |
+| `td/telegram/MessageEntity.cpp` | 105 | 37 | 35.2% |
 | `td/telegram/NotificationManager.cpp` | 98 | 3 | 3.1% |
 | `td/telegram/TonWalletManager.cpp` | 96 | 2 | 2.1% |
 | `td/telegram/LanguagePackManager.cpp` | 68 | 5 | 7.4% |
