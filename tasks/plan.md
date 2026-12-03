@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=135 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=136 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -525,3 +525,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T210, 台账, 门禁 | 预注册 round 135：**新 lane `web_domain_exception`**（门禁 134 → 135）判 `td/telegram/WebDomainException.hpp:14-40` 的 `store`/`parse`（F529）。假设：1 位算出 flags（`CustomEmojiId::is_valid()` = `id != 0`）；载荷 = 三条 TL string + 可选 `int64` emoji；无 CHECK、无 abort 对；空对象 16 字节；高位 `errpos=4`。plan gate 行 `round` 134 → 135。 |
 | 2026-12-03 | F530 | T210, 门禁, SPEC, 落点表, 冻结树 | round 135：`WebDomainException` 的 `store`/`parse` 判掉（**新 lane `web_domain_exception`**，门禁 **134 → 135**；`PASS cases=1 checks=0 lines=30`，0.05 s，`corpus md5=4276b213… lines=16`，13 条手算 cell + 3 条派生预测）。事实：1 位算出 flags（`!= 0`，`-1`/`2147483648` 都写）+ 三条 TL string + 可选 `int64`；空对象 16 字节；错误面 4/4/8/12/16/16；两条变异 RED（掩码 line 9、store 的 `!= 0` → `> 0` line 5）。预注册假设全部成立。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F531 | 全部 lane, 冻结树 | round 135 的 **135 项**快照入库：`docs/gate-495c3f54f.json`（commit `495c3f54f`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 220 s）；项数 **134 → 135**（新 `web_domain_exception` lane，`cases=1 checks=0 lines=30`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 134 项 PASS 行与 round 134 只差 `build` 重编译行、`tls_init` 抽样集与 `binlog_write` 的随机 key；冻结树补快照行，旧的 round 134 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T211, 台账, 门禁 | 预注册 round 136：**新 lane `web_browser_settings`**（门禁 135 → 136）判 `td/telegram/WebBrowserSettings.hpp:14-52` 的 `store`/`parse`（F532）。假设：4 位 flags（两位直抄、两位由向量非空算出）；载荷 = 可选 external 向量 + 可选 inapp 向量 + **恒在最后的 `int64 hash_`**；嵌套用已判的 `WebDomainException`；无 CHECK；空对象 12 字节。plan gate 行 `round` 135 → 136。 |
