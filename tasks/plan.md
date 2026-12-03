@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=133 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=134 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -519,3 +519,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T208, 台账, 门禁 | 预注册 round 133：**新 lane `bot_verifier_settings`**（门禁 132 → 133）判 `td/telegram/BotVerifierSettings.hpp:16-58` 的 `store`/`parse`（F523）。假设：3 位 flags（`has_description`/`has_description_entities` 由数据算出、中间位直抄）+ icon(`int64`) + company(string) + 可选 text + 可选 entity 向量；直接取 `.text`/`.entities` 所以不跑 `remove_empty_entities`；entity 载荷按已判的 `MessageEntity` 形态；vector count 比剩余字节数；无 CHECK。plan gate 行 `round` 132 → 133。 |
 | 2026-12-03 | F524 | T208, 门禁, SPEC, 落点表, 冻结树 | round 133：`BotVerifierSettings` 的 `store`/`parse` 判掉（**新 lane `bot_verifier_settings`**，门禁 **132 → 133**；`PASS cases=1 checks=0 lines=58`，0.07 s，`corpus md5=fe04203f… lines=29`，17 条手算 cell + 3 条派生预测）。事实：3 位 flags（两位算出）、icon 裸 `int64`、company/text/entity 向量；**不走 `FormattedText` pair** 所以不跑 `remove_empty_entities`；错误面 4/12/16/20/44/28；两条变异 RED（flags 掩码一开始不红，补带载荷的置位行后 line 29 红；company/icon 顺序写反 line 2 红）。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F525 | 全部 lane, 冻结树 | round 133 的 **133 项**快照入库：`docs/gate-bc6b1c02a.json`（commit `bc6b1c02a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 311 s）；项数 **132 → 133**（新 `bot_verifier_settings` lane，`cases=1 checks=0 lines=58`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 132 项 PASS 行与 round 132 只差 `build` 重编译行与 `binlog_write` 的随机 key；冻结树补快照行，旧的 round 132 行保留。 |
+| 2026-12-03 | —（预注册，无实现；**补记**） | T209, 台账, 门禁 | 预注册 round 134：**新 lane `unread_message_reaction`**（门禁 133 → 134）判 `td/telegram/MessageReaction.hpp:80-98` 的 `store`/`parse`（F526）。假设：flags 1 位直抄；载荷 = `ReactionType` 一条 string + 裸 `int64` dialog id；`ReactionType::store` 的 `CHECK(!is_empty())` 给一条 abort 对；`parse` 读完两字段后才拒空 reaction、被拒对象不可写回（`restore=-`）。**流程滑点（第三次）**：探针、Rust 侧与仪器先落盘，本行是补记。plan gate 行 `round` 133 → 134。 |
