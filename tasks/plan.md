@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=138 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=139 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -534,3 +534,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T213, 台账, 门禁 | 预注册 round 138：**新 lane `transcription_info`**（门禁 137 → 138）判 `td/telegram/TranscriptionInfo.hpp:14-26` 的 `store`/`parse`（F538）。假设：wire = `int64` + TL string，无 flags；两条 abort 对（store 的 `CHECK(is_transcribed())` 与 **parse 读完两字段后的 `CHECK(transcription_id_ != 0)`**）；正文语料避开 id=0；空对象 12 字节；错误面 8/0/8/12。plan gate 行 `round` 137 → 138。 |
 | 2026-12-03 | F539 | T213, 门禁, SPEC, 落点表, 冻结树 | round 138：`TranscriptionInfo` 的 `store`/`parse` 判掉（**新 lane `transcription_info`**，门禁 **137 → 138**；`PASS cases=1 checks=2 lines=22`，0.26 s，`corpus md5=f45c8ea1… lines=12`，11 条手算 cell + 3 条派生预测 + 2 条 abort 对）。事实：无 flags（int64 + TL string，空对象 12 字节）；**两条 abort 对**（`CHECK(is_transcribed())` 与 parse 的 `CHECK(transcription_id_ != 0)`，残缺 id 读成 0 也会死）；text 不校验；错误面 8/8/12/8；两条变异 RED（删 parse assert、store 顺序互换）。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F540 | 全部 lane, 冻结树 | round 138 的 **138 项**快照入库：`docs/gate-f18c9052a.json`（commit `f18c9052a`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 180 s）；项数 **137 → 138**（新 `transcription_info` lane，`cases=1 checks=2 lines=22`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 137 项 PASS 行与 round 137 只差 `build` 重编译行；冻结树补快照行，旧的 round 137 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T214, 台账, 门禁 | 预注册 round 139：**新 lane `star_subscription_pricing`**（门禁 138 → 139）判 `td/telegram/StarSubscriptionPricing.hpp:14-30` 的 `store`/`parse`（F541）。假设：flags 段零位（恒写 0，任何置位 `errpos=4`）；载荷 = `int32` period + `int64` amount，都不校验；无 CHECK；空对象 16 字节；错误面 4/8/16。`ToDoItem` 因要复刻三层实体/UTF-8 过滤而推迟。plan gate 行 `round` 138 → 139。 |
