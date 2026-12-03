@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=130 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=131 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -510,3 +510,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T205, 台账, 门禁 | 预注册 round 130：**新 lane `currency_amount`**（门禁 129 → 130）判 `td/telegram/CurrencyAmount.hpp:15-47`（连带 `StarAmount.hpp`/`TonAmount.hpp`）的 `store`/`parse`（F514）。假设：2 位 flags 由「与默认值比较」算出（全 0 即不写）；载荷 = `type_`(`int32`) + 可选 StarAmount(`int64`+`int32`) + 可选 TonAmount(`int64`)；无 CHECK；高位 `errpos=4`。plan gate 行 `round` 129 → 130。 |
 | 2026-12-03 | F514, F515 | T205, 门禁, coverage-domain, 落点表, 冻结树 | round 130：`CurrencyAmount` + `StarAmount` + `TonAmount` 的 `store`/`parse` 判掉（**新 lane `currency_amount`**，门禁 **129 → 130**；`PASS cases=1 checks=0 lines=30`，0.09 s，`corpus md5=f0a7c850… lines=16`，13 条手算 cell + 3 条派生预测）。事实：2 位 flags 由整对象比较算出（只有 nanograms 也算非空）、`type_` 不校验、StarAmount 宽度 `int64`+`int32`、TonAmount 一个 `int64`；`errpos` 4/8/16/0。两条变异 RED（`is_default` 漏 nanograms line 5 / nanograms 写 int64 line 2）。SPEC 补 source/命令/判据三行。 |
 | 2026-12-03 | F516 | 全部 lane, 冻结树 | round 130 的 **130 项**快照入库：`docs/gate-b9ad017b1.json`（commit `b9ad017b1`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 278 s）；项数 **129 → 130**（新 `currency_amount` lane，`cases=1 checks=0 lines=30`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 129 项 PASS 行与 round 129 一致（只有 build 重编译行与 `tls_init` 抽样集不同）；冻结树补快照行，旧的 round 129 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T206, 台账, 门禁 | 预注册 round 131：**新 lane `keyboard_button`**（门禁 130 → 131）判 `td/telegram/KeyboardButton.hpp:18-55`（连带嵌套 `RequestedDialogType.hpp:14-97`，复用已判 style）的 `store`/`parse`（F517）。假设：KeyboardButton 3 位算出 flags + type/text/可选 url/可选 RDT/可选 style，35 分界两套 parse 布局；RDT 15 位 flags（12 直抄 + max_quantity≠1 + 两条字符串）+ type/button_id + 可选 rights（本轮不驱动）/max_quantity/两条字符串；无 CHECK（指针重载的 CHECK 不可达）。plan gate 行 `round` 130 → 131。 |
