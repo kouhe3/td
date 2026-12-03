@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=128 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=129 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -504,3 +504,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T203, 台账, 门禁 | 预注册 round 128：**新 lane `forum_topic_edited_data`**（门禁 127 → 128）判 `td/telegram/ForumTopicEditedData.hpp:14-59` 的 `store`/`parse`（F508）。假设：6 位 flags（4 位直抄 + title 非空 + emoji `!= 0`）；`edit_is_hidden_` 不进 wire（unobservable）；载荷 = 可选 title 字符串 + 可选 emoji `int64`；无 CHECK。plan gate 行 `round` 127 → 128。 |
 | 2026-12-03 | F508, F509 | T203, 门禁, coverage-domain, 落点表, 冻结树 | round 128：`ForumTopicEditedData` 的 `store`/`parse` 判掉（**新 lane `forum_topic_edited_data`**，门禁 **127 → 128**；`PASS cases=1 checks=0 lines=28`，0.09 s，`corpus md5=3a6c0fe1… lines=15`，11 条手算 cell + 3 条派生预测）。事实：6 位 flags（`has_icon_custom_emoji_id` = `!= 0`，`-1` 有效）、可选 title + emoji；**`edit_is_hidden_` 不进 wire**（只差这一位的两个对象输出相同，等价 cell）；`errpos` 4/0/4/12。两条变异 RED（把 `edit_is_hidden_` 加进 flags line 3 / emoji 判据改 `> 0` line 5）。SPEC 补 source/命令/判据三行。 |
 | 2026-12-03 | F510 | 全部 lane, 冻结树 | round 128 的 **128 项**快照入库：`docs/gate-bbb45f9c9.json`（commit `bbb45f9c9`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 327 s）；项数 **127 → 128**（新 `forum_topic_edited_data` lane，`cases=1 checks=0 lines=28`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 127 项 PASS 行与 round 127 一致（只有 build 重编译行与 `tls_init` 抽样集不同）；冻结树补快照行，旧的 round 127 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T204, 台账, 门禁 | 预注册 round 129：**新 lane `forum_topic_info`**（门禁 128 → 129）判 `td/telegram/ForumTopicInfo.hpp:15-53`（连带嵌套 `ForumTopicIcon.hpp:14-41`）的 `store`/`parse`（F511）。假设：Info 只有 4 位直抄 flags + 六个定长/变长字段（icon 嵌套）；Icon 1 位 flags + color(`int32`，默认 `0x6FB9F0`，parse 覆盖) + 可选 emoji(`int64`)；无 CHECK；外层高位 `errpos=4`、icon 内部错误落在 icon 之后。plan gate 行 `round` 128 → 129。 |
