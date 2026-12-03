@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=141 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=142 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -543,3 +543,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T216, 台账, 门禁 | 预注册 round 141：**新 lane `emoji_group_list`**（门禁 140 → 141）判 `td/telegram/EmojiGroup.hpp:51-63` 的 `store`/`parse`（F547），连带嵌套 `EmojiGroup`。假设：列表三段 = string + `int32` + `vector<EmojiGroup>`；组的 3 位 flags（bit0/bit1 直抄、bit2 由 emojis 非空算出）+ title + 裸 `int64` icon + 可选 `vector<string>`；**parse 有版本分支**（`< 53` 不读 flags、`has_emojis` 恒真）；无 CHECK；空列表 12 字节、空组 16 字节。plan gate 行 `round` 140 → 141。 |
 | 2026-12-03 | F548 | T216, 门禁, SPEC, 落点表, 冻结树 | round 141：`EmojiGroupList` + 嵌套 `EmojiGroup` 的 `store`/`parse` 判掉（**新 lane `emoji_group_list`**，门禁 **140 → 141**；`PASS cases=1 checks=0 lines=24`，0.04 s，`corpus md5=21a00da1… lines=13`，11 条手算 cell + 3 条派生预测）。事实：列表 = string + `int32` + vector；组 = 3 位 flags + title + 裸 `int64` icon + 可选 `vector<string>`；**版本分支在 53 上闭合**（老 wire 在 52 可读、53 起 `errpos=16`；store 恒写 flags，36→40 字节）；错误面 4/8/12/12/32；两条变异 RED（边界 `>=`→`>`、emoji 位恒 false）。**ledger 564 → 565（4.9%）**。滑点：一次内联 Python 删函数（已记 F548）。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F549 | 全部 lane, 冻结树 | round 141 的 **141 项**快照入库：`docs/gate-29626b972.json`（commit `29626b972`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 168 s）；项数 **140 → 141**（新 `emoji_group_list` lane，`cases=1 checks=0 lines=24`）；`port_ledger` **565（4.9%）**（564 → 565）；其余 140 项 PASS 行与 round 140 只差 `build` 重编译行、`binlog_write` 随机 key、`tls_init` 抽样集与 `port_ledger` 新数字；冻结树补快照行，旧的 round 140 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T217, 台账, 门禁 | 预注册 round 142：**新 lane `sticker_mask_position`**（门禁 141 → 142）判 `td/telegram/StickerMaskPosition.hpp:14-28` 的 `store`/`parse`（F550）。假设：wire = `int32` + 三个 `double`，无 flags；double 是 8 字节 LE 原始位型（NaN/±inf/-0.0/次正规都逐字节比）；无 CHECK；空对象 28 字节；错误面 0/4/12/20/28。plan gate 行 `round` 141 → 142。 |
