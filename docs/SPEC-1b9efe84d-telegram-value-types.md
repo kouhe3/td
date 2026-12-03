@@ -23,6 +23,7 @@
 | C++ 源（`MessageTopic`） | `td/telegram/MessageTopic.{h,cpp,hpp}`（169 + 319 + 78 行，`store`/`parse` 在 `.hpp:16-78`）：5 位 flags 全由数据算出（`type_ != None`、三个 `is_valid()`、`ForumTopicId::is_valid()` = `id > 0`），载荷按同序 = `Type`(`int32`，enum 重载不校验) / dialog(`int64`) / message(`int64`) / forum topic(**`int32`**) / saved topic(`int64`)；没有 CHECK，无 abort 对；对象面要 `Td`，记 unmeasured |
 | C++ 源（`InlineKeyboardButton`） | `td/telegram/InlineKeyboardButton.{h,cpp,hpp}`（118 + 508 + 100 行，`store`/`parse` 在 `.hpp:18-100`）+ `td/telegram/KeyboardButtonStyle.hpp:14-46`：`store` 恒写 5 位 flags + `type_`(`int32`) + 可选 id/user(`int64`) + text + 可选 forward/data/style（style 两位 flags + 可选 `int32` type + 可选 `int64` emoji，`is_valid` = `!= 0`）；`parse` **两套布局**（`>= 35` 读 flags；否则 type → 只有 `UrlAuth` 读 id，`>= 33` 用 `int64`、否则 `int32` → text → data **无条件**）；无 CHECK；对象面要 `Td`/`UserManager` |
 | C++ 源（`BackgroundType`） | `td/telegram/BackgroundType.{h,cpp,hpp}`（162 + 509 + 94 行，`store`/`parse` 在 `.hpp:14-94`）：7 位 flags（`is_blurred`/`is_moving` 直抄，`has_fill`/`has_intensity`/`is_gradient`/`is_freeform_gradient`/`has_theme_name` 算出）；`BackgroundFill::get_type()` 判序 = `third_color_ != -1` → Freeform，`top == bottom` → Solid，否则 Gradient（`fourth_color_` 只参与 `==`）；载荷 = `type_`(`int32`) + 四色（freeform）或 top(+bottom+rotation)（gradient）+ intensity + theme；`parse` 的 Solid 分支把 top 抄进 bottom；默认 `type_ = Fill`、两个附加色 = -1；无 CHECK |
+| C++ 源（`ForumTopicEditedData`） | `td/telegram/ForumTopicEditedData.{h,cpp,hpp}`（`store`/`parse` 在 `.hpp:14-59`）：6 位 flags（4 位直抄 + `has_title` + `has_icon_custom_emoji_id` = `!= 0`）+ 可选 title（string）+ 可选 emoji（`int64`）；`edit_is_hidden_` **不进 wire**（store 的 STORE_FLAG 列表里没有它、parse 也不读），在这对函数里不可观察；无 CHECK |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -43,6 +44,7 @@ uv run python tools/message_origin_diff.py --selftest   # 1 case + 6 check / 34 
 uv run python tools/message_topic_diff.py --selftest    # 1 case / 28 行语料 / 54 行输出，0.08 s
 uv run python tools/inline_keyboard_button_diff.py --selftest  # 1 case / 26 行语料 / 50 行输出，0.07 s
 uv run python tools/background_type_diff.py --selftest         # 1 case / 24 行语料 / 46 行输出，0.07 s
+uv run python tools/forum_topic_edited_data_diff.py --selftest # 1 case / 15 行语料 / 28 行输出，0.09 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
@@ -76,6 +78,7 @@ uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check 
 | `message_topic`（消息话题：5 位算出的 flags + `Type` / dialog / message / forum / saved） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：`store`/`parse` 没有 CHECK 路径）+ 3 条派生预测；`Type` 是未校验的 `int32`（`0` 被丢、`7`/`-1` 保留），forum topic 是 `int32` 而同序的 message/saved 是 `int64`，这两点是判据核心 | 1 case / 28 行语料 / 54 行输出 | F499–F500 |
 | `inline_keyboard_button`（内联键盘按钮：5 位 flags + 两套 parse 布局 + style） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测（`st` 长度、`ok`↔`errpos`、restore 至少 12 字节且 flags 只含声明位）；`AddKeyboardButtonFlags`(35) 与 `Support64BitIds`(33) 两个版本分界、老布局 `data` 无条件读、`store` 与版本无关（int32 id 长成 int64）是判据核心 | 1 case / 26 行语料 / 50 行输出 | F502–F503 |
 | `background_type`（背景类型：7 位 flags + `BackgroundFill` 类型判定） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测（`st` 长度、`ok`↔`errpos`、restore 至少 8 字节且 flags 只含声明位）；算出的 5 位与 `get_type()` 的判序、`parse` 的 Solid 抄写、三种「wire 与数据不一致」的坍缩（gradient 两色相等 → solid、freeform 第三色 -1 → solid/gradient、freeform 两色相等仍是 freeform）是判据核心 | 1 case / 24 行语料 / 46 行输出 | F505–F506 |
+| `forum_topic_edited_data`（话题编辑数据：6 位 flags + 可选 title/emoji） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测；`edit_is_hidden_` 不进 wire（两个只差这一位的对象输出相同，是等价 cell）、emoji 判据是 `!= 0`（`-1` 有效）、高位与截断的 `errpos` 是判据核心 | 1 case / 15 行语料 / 28 行输出 | F508–F509 |
 | `sticker_format`（枚举映射：`StickerFormat` 九函数） | narration 逐行 + FLOOR + 九条 abort 对 + 手算 cell | 6 case + 9 check / 66 行语料 / 120 行输出 | F302–F303、F306 |
 | `user_privacy_setting`（枚举映射：四张 14 行映射 + nullptr 的 400） | narration 逐行 + FLOOR + 两条 abort 对 + 34 条手算 cell（含结构断言） | 5 case + 2 check / 52 行语料 / 86 行输出 | F304–F305、F307 |
 
