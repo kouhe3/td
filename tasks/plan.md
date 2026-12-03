@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=137 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=138 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -531,3 +531,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T212, 台账, 门禁 | 预注册 round 137：**新 lane `temp_password_state`**（门禁 136 → 137）判 `td/telegram/TempPasswordState.hpp:14-28` 的 `store`/`parse`（F535）。假设：wire 只有 TL string + `int32`；`store` 的 `CHECK(has_temp_password)` 是唯一 abort 面；`parse` 无条件置 true 且不校验空串 ⇒ 空密码往返恒等、失败也能写回；空对象 8 字节；错误面 4/0/8。plan gate 行 `round` 136 → 137。 |
 | 2026-12-03 | F536 | T212, 门禁, SPEC, 落点表, 冻结树 | round 137：`TempPasswordState` 的 `store`/`parse` 判掉（**新 lane `temp_password_state`**，门禁 **136 → 137**；`PASS cases=1 checks=1 lines=26`，0.27 s，`corpus md5=eb3afc42… lines=14`，13 条手算 cell + 3 条派生预测 + 1 条 abort 对）。事实：无 flags（TL string + int32，空对象 8 字节）；`CHECK(has_temp_password)` 是唯一 abort 面；parse 无条件置 true 且不校验空密码；失败也能写回；错误面 4/0/8；两条变异 RED（删 assert → check 对失败、parse 顺序互换 line 7）。预注册假设全部成立。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F537 | 全部 lane, 冻结树 | round 137 的 **137 项**快照入库：`docs/gate-43f9ee73d.json`（commit `43f9ee73d`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 195 s）；项数 **136 → 137**（新 `temp_password_state` lane，`cases=1 checks=1 lines=26`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 136 项 PASS 行与 round 136 只差 `build` 重编译行；冻结树补快照行，旧的 round 136 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T213, 台账, 门禁 | 预注册 round 138：**新 lane `transcription_info`**（门禁 137 → 138）判 `td/telegram/TranscriptionInfo.hpp:14-26` 的 `store`/`parse`（F538）。假设：wire = `int64` + TL string，无 flags；两条 abort 对（store 的 `CHECK(is_transcribed())` 与 **parse 读完两字段后的 `CHECK(transcription_id_ != 0)`**）；正文语料避开 id=0；空对象 12 字节；错误面 8/0/8/12。plan gate 行 `round` 137 → 138。 |
