@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=134 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=135 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -522,3 +522,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现；**补记**） | T209, 台账, 门禁 | 预注册 round 134：**新 lane `unread_message_reaction`**（门禁 133 → 134）判 `td/telegram/MessageReaction.hpp:80-98` 的 `store`/`parse`（F526）。假设：flags 1 位直抄；载荷 = `ReactionType` 一条 string + 裸 `int64` dialog id；`ReactionType::store` 的 `CHECK(!is_empty())` 给一条 abort 对；`parse` 读完两字段后才拒空 reaction、被拒对象不可写回（`restore=-`）。**流程滑点（第三次）**：探针、Rust 侧与仪器先落盘，本行是补记。plan gate 行 `round` 133 → 134。 |
 | 2026-12-03 | F527 | T209, 门禁, SPEC, 落点表, 冻结树 | round 134：`UnreadMessageReaction` 的 `store`/`parse` 判掉（**新 lane `unread_message_reaction`**，门禁 **133 → 134**；`PASS cases=1 checks=1 lines=30`，0.22 s，`corpus md5=2e61b0fa… lines=16`，14 条手算 cell + 3 条派生预测 + 1 条 abort 对）。事实：1 位 flags；`ReactionType` 一条 TL string（`$`/emoji/`#` 三种）+ 裸 `int64` id；`CHECK(!is_empty())` 是唯一 abort 对（oracle rc=`3221226505`、Rust rc=3、stdout 同为 `before`）；**parse 拒空在读完两字段之后**（空 reaction 完整 wire → `errpos=16`）；被拒对象不可写回（`restore=-`）。两条变异 RED（掩码 line 8、删空检查 line 9）。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F528 | 全部 lane, 冻结树 | round 134 的 **134 项**快照入库：`docs/gate-e33b5c2f9.json`（commit `e33b5c2f9`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 293 s）；项数 **133 → 134**（新 `unread_message_reaction` lane，`cases=1 checks=1 lines=30`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 133 项 PASS 行与 round 133 只差 `build` 重编译行、`tls_init` 抽样集与 `binlog_write` 的随机 key；冻结树补快照行，旧的 round 133 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T210, 台账, 门禁 | 预注册 round 135：**新 lane `web_domain_exception`**（门禁 134 → 135）判 `td/telegram/WebDomainException.hpp:14-40` 的 `store`/`parse`（F529）。假设：1 位算出 flags（`CustomEmojiId::is_valid()` = `id != 0`）；载荷 = 三条 TL string + 可选 `int64` emoji；无 CHECK、无 abort 对；空对象 16 字节；高位 `errpos=4`。plan gate 行 `round` 134 → 135。 |
