@@ -26,6 +26,7 @@
 | C++ 源（`ForumTopicEditedData`） | `td/telegram/ForumTopicEditedData.{h,cpp,hpp}`（`store`/`parse` 在 `.hpp:14-59`）：6 位 flags（4 位直抄 + `has_title` + `has_icon_custom_emoji_id` = `!= 0`）+ 可选 title（string）+ 可选 emoji（`int64`）；`edit_is_hidden_` **不进 wire**（store 的 STORE_FLAG 列表里没有它、parse 也不读），在这对函数里不可观察；无 CHECK |
 | C++ 源（`ForumTopicInfo` / `ForumTopicIcon`） | `td/telegram/ForumTopicInfo.{h,cpp,hpp}`（`store`/`parse` 在 `.hpp:15-53`）+ `td/telegram/ForumTopicIcon.{h,cpp,hpp}`（`.hpp:14-41`）：Info 的 4 位 flags 全是直抄（无算出位），载荷 = dialog(`int64`) / topic(`int32`) / title(string) / icon(嵌套) / date(`int32`) / creator(`int64`)；Icon 1 位 flags（emoji `!= 0`）+ color(`int32`，对象默认 `0x6FB9F0`，parse 总是覆盖) + 可选 emoji(`int64`)；无 CHECK |
 | C++ 源（`CurrencyAmount` / `StarAmount` / `TonAmount`） | `td/telegram/CurrencyAmount.{h,cpp,hpp}`（`store`/`parse` 在 `.hpp:15-47`）+ `StarAmount.hpp:14-27` + `TonAmount.hpp:14-27`：2 位算出 flags（`star_amount_ != StarAmount()`、`ton_amount_ != TonAmount()`，默认全 0 即不写）+ `type_`(`int32`，不校验) + 可选 StarAmount（`int64` count + **`int32`** nanograms）+ 可选 TonAmount（`int64`）；无 CHECK |
+| C++ 源（`KeyboardButton` / `RequestedDialogType`） | `td/telegram/KeyboardButton.hpp:18-55` + `td/telegram/RequestedDialogType.hpp:14-97`：KeyboardButton 3 位算出 flags + `type_`(`int32`) + text + 可选 url/可选 RDT（`unique_ptr` 重载无 null 标记）/可选 style，`parse` 有 35 分界（老布局只读 type + text）；RDT 15 位 flags（10 直抄 + `max_quantity != 1` + 两条字符串）+ type/button_id(`int32`) + 两份 `AdministratorRights`（**unmeasured**）/max_quantity/两条字符串 |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -49,6 +50,7 @@ uv run python tools/background_type_diff.py --selftest         # 1 case / 24 行
 uv run python tools/forum_topic_edited_data_diff.py --selftest # 1 case / 15 行语料 / 28 行输出，0.09 s
 uv run python tools/forum_topic_info_diff.py --selftest        # 1 case / 14 行语料 / 26 行输出，0.09 s
 uv run python tools/currency_amount_diff.py --selftest         # 1 case / 16 行语料 / 30 行输出，0.09 s
+uv run python tools/keyboard_button_diff.py --selftest         # 1 case / 27 行语料 / 52 行输出，0.07 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
@@ -85,6 +87,7 @@ uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check 
 | `forum_topic_edited_data`（话题编辑数据：6 位 flags + 可选 title/emoji） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测；`edit_is_hidden_` 不进 wire（两个只差这一位的对象输出相同，是等价 cell）、emoji 判据是 `!= 0`（`-1` 有效）、高位与截断的 `errpos` 是判据核心 | 1 case / 15 行语料 / 28 行输出 | F508–F509 |
 | `forum_topic_info`（话题信息：4 位直抄 flags + 固定载荷 + 嵌套 icon） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测；icon 的对象默认色 `0x6FB9F0` 只在 `st ... - ...`（不覆盖）时可见——这条是「假变异」发现后补的语料；icon 内部错误 `errpos=24/28`、截断 topic `errpos=12` 是判据核心 | 1 case / 14 行语料 / 26 行输出 | F511–F512 |
 | `currency_amount`（币种金额：2 位算出 flags + 嵌套 Star/Ton） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测；`has_star_amount` 是整对象比较（只有 nanograms 非 0 也算非空）、StarAmount 的 `int64`+**`int32`** 宽度混搭、`type_` 不校验是判据核心；截断的 `errpos` 4/8/16/0 | 1 case / 16 行语料 / 30 行输出 | F514–F515 |
+| `keyboard_button`（键盘按钮：3 位算出 flags + 35 分界 + 嵌套 RDT） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测；`has_requested_dialog_type` 来自指针非空（无 null 标记）、35 分界两套布局、RDT 的 `max_quantity != 1` 位在 `max_quantity = 1` 的 wire 上回写时消失，是判据核心；RDT 的 `AdministratorRights`（bit10/11）记 unmeasured，Rust 侧显式 assert 拒绝而不是静默跳过 | 1 case / 27 行语料 / 52 行输出 | F517–F518 |
 | `sticker_format`（枚举映射：`StickerFormat` 九函数） | narration 逐行 + FLOOR + 九条 abort 对 + 手算 cell | 6 case + 9 check / 66 行语料 / 120 行输出 | F302–F303、F306 |
 | `user_privacy_setting`（枚举映射：四张 14 行映射 + nullptr 的 400） | narration 逐行 + FLOOR + 两条 abort 对 + 34 条手算 cell（含结构断言） | 5 case + 2 check / 52 行语料 / 86 行输出 | F304–F305、F307 |
 
