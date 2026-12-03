@@ -37,6 +37,7 @@
 | C++ 源（`StarSubscriptionPricing`） | `td/telegram/StarSubscriptionPricing.hpp:14-30`：flags 段**零位**（`store` 恒写 `uint32` 0，`parse` 任何置位报 `Invalid flags`、`errpos=4`）+ `period_`(`int32`) + `amount_`(`int64`)，两者都不校验（`is_empty()` 只在对象面）；无 CHECK；空对象 16 字节 |
 | C++ 源（`TonNftAttribute`） | `td/telegram/TonNft.hpp:24-38`：flags 段**零位** + `trait_type_`/`value_` 两条 TL string（都不校验，空串与任意字节原样）；无 CHECK；空对象 12 字节；`TonNft` 本身要 `storer.context()`，不在本 lane |
 | C++ 源（`EmojiGroupList` / `EmojiGroup`） | `td/telegram/EmojiGroup.hpp:14-63`：列表 = langs(string) + hash(`int32`) + `vector<EmojiGroup>`（`next_reload_time_` 不进 wire）；组 = 3 位 flags（bit0/bit1 直抄、bit2 由 emojis 非空算出）+ title(string) + 裸 `int64` icon + 可选 `vector<string>`；**parse 有版本分支**（`< 53` 不读 flags、`has_emojis` 恒真，`store` 恒写 flags）；无 CHECK；空列表 12 字节 |
+| C++ 源（`StickerMaskPosition`） | `td/telegram/StickerMaskPosition.hpp:14-28`：**没有 flags**，wire = `point_`(`int32`) + `x_shift_`/`y_shift_`/`scale_` 三个 `double`；double 是 `store_binary` 的 8 字节 LE 原始位型，`fetch_double` 同 `memcpy` ⇒ 判据比**64 位位型**（NaN/±inf/`-0.0`/次正规逐字节等价）；无 CHECK；空对象 28 字节 |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -71,6 +72,7 @@ uv run python tools/transcription_info_diff.py --selftest       # 1 case + 2 che
 uv run python tools/star_subscription_pricing_diff.py --selftest # 1 case / 14 行语料 / 26 行输出，0.05 s
 uv run python tools/ton_nft_attribute_diff.py --selftest       # 1 case / 13 行语料 / 24 行输出，0.04 s
 uv run python tools/emoji_group_list_diff.py --selftest        # 1 case / 13 行语料 / 24 行输出，0.04 s
+uv run python tools/sticker_mask_position_diff.py --selftest    # 1 case / 13 行语料 / 24 行输出，0.04 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
