@@ -21,6 +21,7 @@
 | C++ 源（`DialogFilter`） | `td/telegram/DialogFilter.{h,cpp}`（`store`/`parse` 在 `.hpp:16-108`）：16 位 flags（5 位由数据算出）+ filter id + title `FormattedText` + 三组 `InputDialogId` + color id；`parse` 末尾 `keep_only_custom_emoji` 只留 `CustomEmoji` 实体；字段全私有（探针用 `-fno-access-control`） |
 | C++ 源（`MessageOrigin`） | `td/telegram/MessageOrigin.{h,cpp,hpp}`（101 + 172 + 79 行，`store`/`parse` 在 `.hpp:16-67`）：5 位 flags 全由数据算出（`is_valid` / 非空串），载荷按同序 = `int64` user / `int64` dialog / `int64` message / 两条 string；`parse` 读完 dialog 立刻 CHECK Channel（`store` 不查）；`UserId::parse` 按 `parser.version()` 选 `int64`/`int32`（33 分界）；对象面要 `Td`/`G()`，记 unmeasured |
 | C++ 源（`MessageTopic`） | `td/telegram/MessageTopic.{h,cpp,hpp}`（169 + 319 + 78 行，`store`/`parse` 在 `.hpp:16-78`）：5 位 flags 全由数据算出（`type_ != None`、三个 `is_valid()`、`ForumTopicId::is_valid()` = `id > 0`），载荷按同序 = `Type`(`int32`，enum 重载不校验) / dialog(`int64`) / message(`int64`) / forum topic(**`int32`**) / saved topic(`int64`)；没有 CHECK，无 abort 对；对象面要 `Td`，记 unmeasured |
+| C++ 源（`InlineKeyboardButton`） | `td/telegram/InlineKeyboardButton.{h,cpp,hpp}`（118 + 508 + 100 行，`store`/`parse` 在 `.hpp:18-100`）+ `td/telegram/KeyboardButtonStyle.hpp:14-46`：`store` 恒写 5 位 flags + `type_`(`int32`) + 可选 id/user(`int64`) + text + 可选 forward/data/style（style 两位 flags + 可选 `int32` type + 可选 `int64` emoji，`is_valid` = `!= 0`）；`parse` **两套布局**（`>= 35` 读 flags；否则 type → 只有 `UrlAuth` 读 id，`>= 33` 用 `int64`、否则 `int32` → text → data **无条件**）；无 CHECK；对象面要 `Td`/`UserManager` |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -39,6 +40,7 @@ uv run python tools/reaction_type_diff.py --selftest    # 11 case + 3 check / 10
 uv run python tools/dialog_filter_diff.py --selftest    # 1 case / 16 行语料 / 30 行输出，0.04 s
 uv run python tools/message_origin_diff.py --selftest   # 1 case + 6 check / 34 行语料 / 66 行输出，1.5 s
 uv run python tools/message_topic_diff.py --selftest    # 1 case / 28 行语料 / 54 行输出，0.08 s
+uv run python tools/inline_keyboard_button_diff.py --selftest  # 1 case / 26 行语料 / 50 行输出，0.07 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
@@ -70,6 +72,7 @@ uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check 
 | `dialog_filter`（聊天文件夹：16 位 flags + 标题实体 + 三组 `InputDialogId` + color） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：`store`/`parse` 没有 CHECK 路径）+ 2 条派生预测；`parse` 的 `keep_only_custom_emoji` 与 `color_id != -1` 是判据核心 | 1 case / 16 行语料 / 30 行输出 | F493–F494 |
 | `message_origin`（消息来源：5 位算出的 flags + 三个 id + 两条串） | narration 逐行 + FLOOR + **六条 abort 对**（chat / user / secret / zero-channel / none / truncated，`parse` 侧 CHECK Channel）+ 10 条手算 cell + 3 条派生预测（`st` 长度、`ok`↔`errpos`、restore 的 flags 只含声明位） | 1 case + 6 check / 34 行语料 / 66 行输出 | F496–F497 |
 | `message_topic`（消息话题：5 位算出的 flags + `Type` / dialog / message / forum / saved） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**：`store`/`parse` 没有 CHECK 路径）+ 3 条派生预测；`Type` 是未校验的 `int32`（`0` 被丢、`7`/`-1` 保留），forum topic 是 `int32` 而同序的 message/saved 是 `int64`，这两点是判据核心 | 1 case / 28 行语料 / 54 行输出 | F499–F500 |
+| `inline_keyboard_button`（内联键盘按钮：5 位 flags + 两套 parse 布局 + style） | narration 逐行 + FLOOR + 手算 cell（**无 abort 对**）+ 3 条派生预测（`st` 长度、`ok`↔`errpos`、restore 至少 12 字节且 flags 只含声明位）；`AddKeyboardButtonFlags`(35) 与 `Support64BitIds`(33) 两个版本分界、老布局 `data` 无条件读、`store` 与版本无关（int32 id 长成 int64）是判据核心 | 1 case / 26 行语料 / 50 行输出 | F502–F503 |
 | `sticker_format`（枚举映射：`StickerFormat` 九函数） | narration 逐行 + FLOOR + 九条 abort 对 + 手算 cell | 6 case + 9 check / 66 行语料 / 120 行输出 | F302–F303、F306 |
 | `user_privacy_setting`（枚举映射：四张 14 行映射 + nullptr 的 400） | narration 逐行 + FLOOR + 两条 abort 对 + 34 条手算 cell（含结构断言） | 5 case + 2 check / 52 行语料 / 86 行输出 | F304–F305、F307 |
 
