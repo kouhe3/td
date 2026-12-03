@@ -24,6 +24,14 @@ mod script_tokens;
 mod tl_binary;
 
 #[allow(dead_code)]
+#[path = "../telegram_dialog_id.rs"]
+mod telegram_dialog_id;
+
+#[allow(dead_code)]
+#[path = "../telegram_message_id.rs"]
+mod telegram_message_id;
+
+#[allow(dead_code)]
 #[path = "../telegram_message_origin.rs"]
 mod telegram_message_origin;
 

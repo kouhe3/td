@@ -18,28 +18,8 @@
 #![allow(dead_code)]
 
 use crate::tl_binary::{TlReader, TlWriter};
-
-/// `td/telegram/UserId.h:23`.
-pub const MAX_USER_ID: i64 = (1 << 40) - 1;
-
-/// `td/telegram/ChatId.h:23`.
-pub const MAX_CHAT_ID: i64 = 999_999_999_999;
-
-/// `td/telegram/ChannelId.h:24-26`.
-pub const MAX_CHANNEL_ID: i64 = 1_000_000_000_000 - (1 << 31);
-pub const MIN_MONOFORUM_CHANNEL_ID: i64 = 1_000_000_000_000 + (1 << 31) + 1;
-pub const MAX_MONOFORUM_CHANNEL_ID: i64 = 3_000_000_000_000;
-
-/// `td/telegram/DialogId.h:23-24`.
-pub const ZERO_CHANNEL_ID: i64 = -1_000_000_000_000;
-pub const ZERO_SECRET_CHAT_ID: i64 = -2_000_000_000_000;
-
-/// `td/telegram/DialogId.h:19`: `None`, `User`, `Chat`, `Channel`, `SecretChat`.
-pub const DIALOG_TYPE_NONE: i32 = 0;
-pub const DIALOG_TYPE_USER: i32 = 1;
-pub const DIALOG_TYPE_CHAT: i32 = 2;
-pub const DIALOG_TYPE_CHANNEL: i32 = 3;
-pub const DIALOG_TYPE_SECRET_CHAT: i32 = 4;
+use crate::telegram_dialog_id::{DialogId, DialogType, MAX_USER_ID};
+use crate::telegram_message_id::MessageId;
 
 /// `td/telegram/Version.h:49` (`Support64BitIds`, the 33rd entry).
 pub const SUPPORT_64_BIT_IDS: i32 = 33;
@@ -61,44 +41,20 @@ pub fn is_valid_user_id(id: i64) -> bool {
     0 < id && id <= MAX_USER_ID
 }
 
-/// `DialogId::get_type()` (`DialogId.cpp:22-44`), branch order included.
-pub fn dialog_type(id: i64) -> i32 {
-    if id < 0 {
-        if -MAX_CHAT_ID <= id {
-            return DIALOG_TYPE_CHAT;
-        }
-        if ZERO_CHANNEL_ID - MAX_CHANNEL_ID <= id && id != ZERO_CHANNEL_ID {
-            return DIALOG_TYPE_CHANNEL;
-        }
-        if ZERO_SECRET_CHAT_ID + i32::MIN as i64 <= id && id != ZERO_SECRET_CHAT_ID {
-            return DIALOG_TYPE_SECRET_CHAT;
-        }
-        if ZERO_CHANNEL_ID - MAX_MONOFORUM_CHANNEL_ID <= id {
-            return DIALOG_TYPE_CHANNEL;
-        }
-    } else if 0 < id && id <= MAX_USER_ID {
-        return DIALOG_TYPE_USER;
-    }
-    DIALOG_TYPE_NONE
+/// `DialogId::get_type()` (`DialogId.cpp:22-44`), reusing the shared port.
+pub fn dialog_type(id: i64) -> DialogType {
+    DialogId::from_int64(id).get_type()
 }
 
-/// `MessageId::is_valid()` (`MessageId.cpp:115-124`).
+/// `MessageId::is_valid()` (`MessageId.cpp:115-124`), reusing the shared port.
 pub fn is_valid_message_id(id: i64) -> bool {
-    let max = (i32::MAX as i64) << 20;
-    if id <= 0 || id > max {
-        return false;
-    }
-    if (id & 0xFFFFF) == 0 {
-        return true;
-    }
-    let message_type = id & 7;
-    message_type == 1 || message_type == 2
+    MessageId::from_int64(id).is_valid()
 }
 
 impl MessageOrigin {
     pub fn store(&self, writer: &mut TlWriter) {
         let has_sender_user_id = is_valid_user_id(self.sender_user_id);
-        let has_sender_dialog_id = dialog_type(self.sender_dialog_id) != DIALOG_TYPE_NONE;
+        let has_sender_dialog_id = dialog_type(self.sender_dialog_id) != DialogType::None;
         let has_message_id = is_valid_message_id(self.message_id);
         let has_author_signature = !self.author_signature.is_empty();
         let has_sender_name = !self.sender_name.is_empty();
@@ -154,7 +110,7 @@ impl MessageOrigin {
         if has_sender_dialog_id {
             origin.sender_dialog_id = reader.fetch_long();
             assert!(
-                dialog_type(origin.sender_dialog_id) == DIALOG_TYPE_CHANNEL,
+                dialog_type(origin.sender_dialog_id) == DialogType::Channel,
                 "MessageOrigin::parse CHECK(sender_dialog_id type == Channel)"
             );
         }
