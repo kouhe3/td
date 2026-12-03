@@ -27,6 +27,7 @@
 | C++ 源（`ForumTopicInfo` / `ForumTopicIcon`） | `td/telegram/ForumTopicInfo.{h,cpp,hpp}`（`store`/`parse` 在 `.hpp:15-53`）+ `td/telegram/ForumTopicIcon.{h,cpp,hpp}`（`.hpp:14-41`）：Info 的 4 位 flags 全是直抄（无算出位），载荷 = dialog(`int64`) / topic(`int32`) / title(string) / icon(嵌套) / date(`int32`) / creator(`int64`)；Icon 1 位 flags（emoji `!= 0`）+ color(`int32`，对象默认 `0x6FB9F0`，parse 总是覆盖) + 可选 emoji(`int64`)；无 CHECK |
 | C++ 源（`CurrencyAmount` / `StarAmount` / `TonAmount`） | `td/telegram/CurrencyAmount.{h,cpp,hpp}`（`store`/`parse` 在 `.hpp:15-47`）+ `StarAmount.hpp:14-27` + `TonAmount.hpp:14-27`：2 位算出 flags（`star_amount_ != StarAmount()`、`ton_amount_ != TonAmount()`，默认全 0 即不写）+ `type_`(`int32`，不校验) + 可选 StarAmount（`int64` count + **`int32`** nanograms）+ 可选 TonAmount（`int64`）；无 CHECK |
 | C++ 源（`KeyboardButton` / `RequestedDialogType`） | `td/telegram/KeyboardButton.hpp:18-55` + `td/telegram/RequestedDialogType.hpp:14-97`：KeyboardButton 3 位算出 flags + `type_`(`int32`) + text + 可选 url/可选 RDT（`unique_ptr` 重载无 null 标记）/可选 style，`parse` 有 35 分界（老布局只读 type + text）；RDT 15 位 flags（10 直抄 + `max_quantity != 1` + 两条字符串）+ type/button_id(`int32`) + 两份 `AdministratorRights`（**unmeasured**）/max_quantity/两条字符串 |
+| C++ 源（`BusinessWorkHours` / `WorkHoursInterval`） | `td/telegram/BusinessWorkHours.hpp:14-45` + 嵌套 `BusinessWorkHours.h:44-62`：flags 段**零位**（`store` 恒写 `uint32` 0；`parse` 的 `bit_offset_parse = 0` 让**任何**置位都报 `Invalid flags`、`errpos=4`）+ `vector<WorkHoursInterval>`（`int32` count，每项两个 `int32`）+ `time_zone_id`（TL string）；`sanitize_work_hours`/`combine_work_hour_intervals` 只在构造器里跑，wire 侧负分钟/乱序/重叠原样往返；vector 的 count 与**剩余字节数**比较而不是 `count * 8`；无 CHECK |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -51,6 +52,7 @@ uv run python tools/forum_topic_edited_data_diff.py --selftest # 1 case / 15 行
 uv run python tools/forum_topic_info_diff.py --selftest        # 1 case / 14 行语料 / 26 行输出，0.09 s
 uv run python tools/currency_amount_diff.py --selftest         # 1 case / 16 行语料 / 30 行输出，0.09 s
 uv run python tools/keyboard_button_diff.py --selftest         # 1 case / 27 行语料 / 52 行输出，0.07 s
+uv run python tools/business_work_hours_diff.py --selftest     # 1 case / 28 行语料 / 54 行输出，0.07 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
