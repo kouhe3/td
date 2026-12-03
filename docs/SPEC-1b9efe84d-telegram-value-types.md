@@ -30,6 +30,7 @@
 | C++ 源（`BusinessWorkHours` / `WorkHoursInterval`） | `td/telegram/BusinessWorkHours.hpp:14-45` + 嵌套 `BusinessWorkHours.h:44-62`：flags 段**零位**（`store` 恒写 `uint32` 0；`parse` 的 `bit_offset_parse = 0` 让**任何**置位都报 `Invalid flags`、`errpos=4`）+ `vector<WorkHoursInterval>`（`int32` count，每项两个 `int32`）+ `time_zone_id`（TL string）；`sanitize_work_hours`/`combine_work_hour_intervals` 只在构造器里跑，wire 侧负分钟/乱序/重叠原样往返；vector 的 count 与**剩余字节数**比较而不是 `count * 8`；无 CHECK |
 | C++ 源（`BotVerifierSettings`） | `td/telegram/BotVerifierSettings.hpp:16-58`：3 位 flags（bit0 `has_description` / bit2 `has_description_entities` 由数据算出，bit1 `can_modify_custom_description_` 直抄）+ icon（`CustomEmojiId` 的裸 `int64`，不校验）+ company(string) + 可选 text + 可选 `vector<MessageEntity>`；字段直接读写，**不走** `FormattedText` 的 pair，所以 parse 侧不跑 `remove_empty_entities`（越界/空实体原样往返）；entity 宽度按已判的 `MessageEntity`；无 CHECK |
 | C++ 源（`UnreadMessageReaction`） | `td/telegram/MessageReaction.hpp:80-98`：1 位直抄 flags（`is_big_`）+ `ReactionType`（一条 TL string：`""`/emoji/`#`+base64/`$`）+ `sender_dialog_id_`（裸 `int64`）；`ReactionType::store` 首行 `CHECK(!is_empty())` 给出唯一 abort 对；`parse` 读完两字段后才拒空 reaction（`Invalid unread message reaction`），被拒对象不可写回（`restore=-`） |
+| C++ 源（`WebDomainException`） | `td/telegram/WebDomainException.hpp:14-40`：1 位**算出** flags（`has_favicon_custom_emoji_id` = `CustomEmojiId::is_valid()`，即 `id != 0`，`-1` 也算）+ `domain_`/`url_`/`title_` 三条 TL string + 可选 `int64` emoji；无 CHECK，空对象 16 字节 |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -57,6 +58,7 @@ uv run python tools/keyboard_button_diff.py --selftest         # 1 case / 27 行
 uv run python tools/business_work_hours_diff.py --selftest     # 1 case / 28 行语料 / 54 行输出，0.07 s
 uv run python tools/bot_verifier_settings_diff.py --selftest   # 1 case / 29 行语料 / 58 行输出，0.07 s
 uv run python tools/unread_message_reaction_diff.py --selftest # 1 case + 1 check / 16 行语料 / 30 行输出，0.2 s
+uv run python tools/web_domain_exception_diff.py --selftest     # 1 case / 16 行语料 / 30 行输出，0.05 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
