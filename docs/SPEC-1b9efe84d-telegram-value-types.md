@@ -33,6 +33,7 @@
 | C++ 源（`WebDomainException`） | `td/telegram/WebDomainException.hpp:14-40`：1 位**算出** flags（`has_favicon_custom_emoji_id` = `CustomEmojiId::is_valid()`，即 `id != 0`，`-1` 也算）+ `domain_`/`url_`/`title_` 三条 TL string + 可选 `int64` emoji；无 CHECK，空对象 16 字节 |
 | C++ 源（`WebBrowserSettings`） | `td/telegram/WebBrowserSettings.hpp:14-52`：4 位 flags（bit0/bit1 直抄、bit2/bit3 由两个向量非空算出）+ 可选 external `vector<WebDomainException>` + 可选 inapp 向量 + **恒在最后的 `int64 hash_`**；空对象恰 12 字节；无 CHECK |
 | C++ 源（`TempPasswordState`） | `td/telegram/TempPasswordState.hpp:14-28`：**没有 flags**，wire = `temp_password`（TL string）+ `valid_until`（`int32`）；`store` 首行 `CHECK(has_temp_password)` 是唯一 abort 面；`parse` 无条件置 true 且不校验空密码 ⇒ 空串往返恒等、失败也能写回；空对象 8 字节 |
+| C++ 源（`TranscriptionInfo`） | `td/telegram/TranscriptionInfo.hpp:14-26`：**没有 flags**，wire = `transcription_id_`（裸 `int64`）+ `text_`（TL string），空对象 12 字节；**两条 abort 对**——`store` 的 `CHECK(is_transcribed())` 与 `parse` 读完两字段后的 `CHECK(transcription_id_ != 0)`（id 读成 0 都是进程死，不是 `set_error`）；text 不校验 |
 | 依赖 | `tdutils` 的 `check_utf8` 与 `StringBuilder`（vector 打 `{a, b}`）；**不碰** `Td`、actor、scheduler |
 | 语言/构建 | C++（oracle：`C:/tmp/td-build/libtdcore.a` + `libtdapi.a`）对 Rust（`rust/src/bin/usernames_probe.rs`） |
 | oracle 探针 | `C:/tmp/td-probe/usernames_probe.exe`，源码 `tools/fixtures/usernames_probe.cpp`，完整 g++ 命令行在文件头 |
@@ -63,6 +64,7 @@ uv run python tools/unread_message_reaction_diff.py --selftest # 1 case + 1 chec
 uv run python tools/web_domain_exception_diff.py --selftest     # 1 case / 16 行语料 / 30 行输出，0.05 s
 uv run python tools/web_browser_settings_diff.py --selftest    # 1 case / 18 行语料 / 34 行输出，0.05 s
 uv run python tools/temp_password_state_diff.py --selftest     # 1 case + 1 check / 14 行语料 / 26 行输出，0.3 s
+uv run python tools/transcription_info_diff.py --selftest       # 1 case + 2 check / 12 行语料 / 22 行输出，0.3 s
 ```
 
 实测（2026-11-28）：`PASS cases=21 checks=1 lines=242`，`corpus md5=c0cb8ba7e1d426f9cac0550c443a8a43`；冷构建后首跑 16.6 s。四条判据全跑不短路（narration 逐行、FLOOR、abort 对、8 条手算 cell）。
