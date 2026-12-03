@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=127 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=128 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -501,3 +501,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T202, 台账, 门禁 | 预注册 round 127：**新 lane `background_type`**（门禁 126 → 127）判 `td/telegram/BackgroundType.hpp:14-94` 的 `store`/`parse`（F505）。假设：7 位 flags（5 位算出：`has_fill`/`has_intensity`/`is_gradient`/`is_freeform_gradient`/`has_theme_name`）；`BackgroundFill::get_type()` 判序 = `third_color_ != -1` → Freeform，`top == bottom` → Solid，否则 Gradient；载荷 = `type_` + 四个色（freeform）或 top(+bottom+rotation)（has_fill）+ intensity + theme；parse 的 Solid 分支把 top 抄进 bottom，所以 wire→对象→wire 不恒等；无 CHECK。同轮把「路线 B 的纯 `.cpp` 重载」记进 backlog（B12）。plan gate 行 `round` 126 → 127。 |
 | 2026-12-03 | F505, F506 | T202, 门禁, coverage-domain, 落点表, 冻结树 | round 127：`BackgroundType` 的 `store`/`parse` 判掉（**新 lane `background_type`**，门禁 **126 → 127**；`PASS cases=1 checks=0 lines=46`，0.07 s，`corpus md5=7989f436… lines=24`，15 条手算 cell + 3 条派生预测）。事实：7 位 flags（5 位算出）、`get_type()` 判序 third→freeform / top==bottom→solid / 否则 gradient；空对象 = `00000000 02000000`；parse 的 Solid 分支抄 top→bottom；三种坍缩（gradient 两色相等丢 rotation、freeform 第三色 -1 降级、freeform 两色相等仍是 freeform）；`errpos` 4/12/16/0 四个形态。两条变异 RED（判序交换 line 11 / 删抄写 line 15）。SPEC 补 source/命令/判据三行；路线 B 的重载记进 backlog B12。 |
 | 2026-12-03 | F507 | 全部 lane, 冻结树 | round 127 的 **127 项**快照入库：`docs/gate-c7d76b944.json`（commit `c7d76b944`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 279 s）；项数 **126 → 127**（新 `background_type` lane，`cases=1 checks=0 lines=46`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 126 项 PASS 行与 round 126 一致（只有 build 重编译行与 `tls_init` 抽样集不同）；冻结树补快照行，旧的 round 126 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T203, 台账, 门禁 | 预注册 round 128：**新 lane `forum_topic_edited_data`**（门禁 127 → 128）判 `td/telegram/ForumTopicEditedData.hpp:14-59` 的 `store`/`parse`（F508）。假设：6 位 flags（4 位直抄 + title 非空 + emoji `!= 0`）；`edit_is_hidden_` 不进 wire（unobservable）；载荷 = 可选 title 字符串 + 可选 emoji `int64`；无 CHECK。plan gate 行 `round` 127 → 128。 |
