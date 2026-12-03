@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=136 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=137 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -528,3 +528,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T211, 台账, 门禁 | 预注册 round 136：**新 lane `web_browser_settings`**（门禁 135 → 136）判 `td/telegram/WebBrowserSettings.hpp:14-52` 的 `store`/`parse`（F532）。假设：4 位 flags（两位直抄、两位由向量非空算出）；载荷 = 可选 external 向量 + 可选 inapp 向量 + **恒在最后的 `int64 hash_`**；嵌套用已判的 `WebDomainException`；无 CHECK；空对象 12 字节。plan gate 行 `round` 135 → 136。 |
 | 2026-12-03 | F533 | T211, 门禁, SPEC, 落点表, 冻结树 | round 136：`WebBrowserSettings` 的 `store`/`parse` 判掉（**新 lane `web_browser_settings`**，门禁 **135 → 136**；`PASS cases=1 checks=0 lines=34`，0.05 s，`corpus md5=b6a8ea6b… lines=18`，14 条手算 cell + 3 条派生预测）。事实：4 位 flags（两位算出）；可选 external/inapp 向量 + **恒在最后的 hash**；错误面 4/4/4/8/8/8/8/12；两条变异 RED（掩码 line 9、bit2/bit3 写反 line 4）。预注册假设全部成立。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F534 | 全部 lane, 冻结树 | round 136 的 **136 项**快照入库：`docs/gate-8216dcfb7.json`（commit `8216dcfb7`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 165 s）；项数 **135 → 136**（新 `web_browser_settings` lane，`cases=1 checks=0 lines=34`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 135 项 PASS 行与 round 135 只差 `build` 重编译行、`tls_init` 抽样集与 `binlog_write` 的随机 key；冻结树补快照行，旧的 round 135 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T212, 台账, 门禁 | 预注册 round 137：**新 lane `temp_password_state`**（门禁 136 → 137）判 `td/telegram/TempPasswordState.hpp:14-28` 的 `store`/`parse`（F535）。假设：wire 只有 TL string + `int32`；`store` 的 `CHECK(has_temp_password)` 是唯一 abort 面；`parse` 无条件置 true 且不校验空串 ⇒ 空密码往返恒等、失败也能写回；空对象 8 字节；错误面 4/0/8。plan gate 行 `round` 136 → 137。 |
