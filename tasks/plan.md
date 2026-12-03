@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=140 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=141 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -540,3 +540,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T215, 台账, 门禁 | 预注册 round 140：**新 lane `ton_nft_attribute`**（门禁 139 → 140）判 `td/telegram/TonNft.hpp:24-38` 的 `TonNftAttribute::store`/`parse`（F544；同文件的 `TonNft` 需要 `context()`，不在本 lane）。假设：flags 零位；载荷 = 两条 string（`trait_type_` + `value_`）都不校验；无 CHECK；空对象 12 字节；错误面 4/8/12。plan gate 行 `round` 139 → 140。 |
 | 2026-12-03 | F545 | T215, 门禁, SPEC, 落点表, 冻结树 | round 140：`TonNftAttribute` 的 `store`/`parse` 判掉（**新 lane `ton_nft_attribute`**，门禁 **139 → 140**；`PASS cases=1 checks=0 lines=24`，0.04 s，`corpus md5=a640e951… lines=13`，12 条手算 cell + 3 条派生预测）。事实：flags 零位；两条 string 不校验；空对象 12 字节；错误面 4/8/12；两条变异 RED（掩码 line 7、string 顺序互换 line 2）。ledger 不动（564）。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F546 | 全部 lane, 冻结树 | round 140 的 **140 项**快照入库：`docs/gate-b14771a60.json`（commit `b14771a60`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 218 s）；项数 **139 → 140**（新 `ton_nft_attribute` lane，`cases=1 checks=0 lines=24`）；`port_ledger` 564（4.9%）（不动）；其余 139 项 PASS 行与 round 139 只差 `build` 重编译行、`binlog_write` 随机 key 与 `tls_init` 抽样集；冻结树补快照行，旧的 round 139 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T216, 台账, 门禁 | 预注册 round 141：**新 lane `emoji_group_list`**（门禁 140 → 141）判 `td/telegram/EmojiGroup.hpp:51-63` 的 `store`/`parse`（F547），连带嵌套 `EmojiGroup`。假设：列表三段 = string + `int32` + `vector<EmojiGroup>`；组的 3 位 flags（bit0/bit1 直抄、bit2 由 emojis 非空算出）+ title + 裸 `int64` icon + 可选 `vector<string>`；**parse 有版本分支**（`< 53` 不读 flags、`has_emojis` 恒真）；无 CHECK；空列表 12 字节、空组 16 字节。plan gate 行 `round` 140 → 141。 |
