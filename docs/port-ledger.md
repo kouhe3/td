@@ -10,9 +10,9 @@
 |---|---|
 | 文件 | 507 |
 | 函数定义 | 11484 |
-| 已判（上界） | 564（4.9%） |
+| 已判（上界） | 565（4.9%） |
 | 定义行数 | 221495 |
-| 已判定义行数（上界） | 11316（5.1%） |
+| 已判定义行数（上界） | 11330（5.1%） |
 
 ## 已判过的文件
 
@@ -69,7 +69,7 @@
 | `tdutils/td/utils/filesystem.cpp` | 8 | 3 | 37.5% |
 | `td/mtproto/RSA.cpp` | 7 | 7 | 100.0% |
 | `td/telegram/BusinessRecipients.cpp` | 7 | 7 | 100.0% |
-| `td/telegram/EmojiGroup.cpp` | 7 | 5 | 71.4% |
+| `td/telegram/EmojiGroup.cpp` | 7 | 6 | 85.7% |
 | `td/telegram/MediaAreaCoordinates.cpp` | 6 | 5 | 83.3% |
 | `td/telegram/Birthdate.cpp` | 5 | 5 | 100.0% |
 | `td/telegram/BusinessBotRights.cpp` | 5 | 5 | 100.0% |
