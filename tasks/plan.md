@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=139 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=140 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -537,3 +537,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T214, 台账, 门禁 | 预注册 round 139：**新 lane `star_subscription_pricing`**（门禁 138 → 139）判 `td/telegram/StarSubscriptionPricing.hpp:14-30` 的 `store`/`parse`（F541）。假设：flags 段零位（恒写 0，任何置位 `errpos=4`）；载荷 = `int32` period + `int64` amount，都不校验；无 CHECK；空对象 16 字节；错误面 4/8/16。`ToDoItem` 因要复刻三层实体/UTF-8 过滤而推迟。plan gate 行 `round` 138 → 139。 |
 | 2026-12-03 | F542 | T214, 门禁, SPEC, 落点表, 冻结树 | round 139：`StarSubscriptionPricing` 的 `store`/`parse` 判掉（**新 lane `star_subscription_pricing`**，门禁 **138 → 139**；`PASS cases=1 checks=0 lines=26`，0.05 s，`corpus md5=b2df4544… lines=14`，12 条手算 cell + 3 条派生预测）。事实：flags 零位；`int32` + `int64` 都不校验；空对象 16 字节；错误面 4/8/16；两条变异 RED（掩码 line 7、amount 宽度 line 1）。**ledger 563 → 564（4.9%）**（新 fixture 标识符进 judged，build 后 check 绿）。SPEC 补 source/命令两行。 |
 | 2026-12-03 | F543 | 全部 lane, 冻结树 | round 139 的 **139 项**快照入库：`docs/gate-3dc8507b2.json`（commit `3dc8507b2`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 216 s）；项数 **138 → 139**（新 `star_subscription_pricing` lane，`cases=1 checks=0 lines=26`）；`port_ledger` **564（4.9%）**（563 → 564）；其余 138 项 PASS 行与 round 138 只差 `build` 重编译行、`binlog_write` 随机 key 与 `port_ledger` 新数字；冻结树补快照行，旧的 round 138 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T215, 台账, 门禁 | 预注册 round 140：**新 lane `ton_nft_attribute`**（门禁 139 → 140）判 `td/telegram/TonNft.hpp:24-38` 的 `TonNftAttribute::store`/`parse`（F544；同文件的 `TonNft` 需要 `context()`，不在本 lane）。假设：flags 零位；载荷 = 两条 string（`trait_type_` + `value_`）都不校验；无 CHECK；空对象 12 字节；错误面 4/8/12。plan gate 行 `round` 139 → 140。 |
