@@ -1,6 +1,6 @@
 # Plan — RIIR（JSON/C ABI 边界差分实现）
 
-gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=129 | status=running | date=2026-12-03
+gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038978aaeef7f8d6ac62bb8ff | criteria=uv run python tools/verify.py | round=130 | status=running | date=2026-12-03
 
 ## 范围
 
@@ -507,3 +507,4 @@ gate: passed | mode=直接做 | base=1b9efe84d | oracle=libtdjson.dll@0398814038
 | 2026-12-03 | —（预注册，无实现） | T204, 台账, 门禁 | 预注册 round 129：**新 lane `forum_topic_info`**（门禁 128 → 129）判 `td/telegram/ForumTopicInfo.hpp:15-53`（连带嵌套 `ForumTopicIcon.hpp:14-41`）的 `store`/`parse`（F511）。假设：Info 只有 4 位直抄 flags + 六个定长/变长字段（icon 嵌套）；Icon 1 位 flags + color(`int32`，默认 `0x6FB9F0`，parse 覆盖) + 可选 emoji(`int64`)；无 CHECK；外层高位 `errpos=4`、icon 内部错误落在 icon 之后。plan gate 行 `round` 128 → 129。 |
 | 2026-12-03 | F511, F512 | T204, 门禁, coverage-domain, 落点表, 冻结树 | round 129：`ForumTopicInfo` + 嵌套 `ForumTopicIcon` 的 `store`/`parse` 判掉（**新 lane `forum_topic_info`**，门禁 **128 → 129**；`PASS cases=1 checks=0 lines=26`，0.09 s，`corpus md5=a54d0a94… lines=14`，13 条手算 cell + 3 条派生预测）。事实：Info 4 位 flags 全直抄、载荷固定（空对象 40 字节）；Icon 默认色 `0x6FB9F0` 只在 store 侧可见、emoji `!= 0`；icon 未声明位 `errpos=24`、icon 缺载荷 `errpos=28`、topic 截断 `errpos=12`。**假变异**：默认色变异一开始 RED 不起来（语料总显式给 color），加 `<icon-color>=-` 保留默认后 line 13 变红；真 RED 两条（line 13 / line 5）。流程滑点：一次用 python 直写 fixture（已记 F512）。SPEC 补 source/命令/判据三行。 |
 | 2026-12-03 | F513 | 全部 lane, 冻结树 | round 129 的 **129 项**快照入库：`docs/gate-65555bb2e.json`（commit `65555bb2e`、`worktree_dirty=false`、oracle md5 `0398814…`、`failures=0`、build `warnings=0`，约 278 s）；项数 **128 → 129**（新 `forum_topic_info` lane，`cases=1 checks=0 lines=26`）；`port_ledger` `judged=563 files=507 (4.9%)`（不动）；其余 128 项 PASS 行与 round 128 一致（只有 build 重编译行与 `tls_init` 抽样集不同）；冻结树补快照行，旧的 round 128 行保留。 |
+| 2026-12-03 | —（预注册，无实现） | T205, 台账, 门禁 | 预注册 round 130：**新 lane `currency_amount`**（门禁 129 → 130）判 `td/telegram/CurrencyAmount.hpp:15-47`（连带 `StarAmount.hpp`/`TonAmount.hpp`）的 `store`/`parse`（F514）。假设：2 位 flags 由「与默认值比较」算出（全 0 即不写）；载荷 = `type_`(`int32`) + 可选 StarAmount(`int64`+`int32`) + 可选 TonAmount(`int64`)；无 CHECK；高位 `errpos=4`。plan gate 行 `round` 129 → 130。 |
