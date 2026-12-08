@@ -177,7 +177,16 @@ uv run python tools/user_privacy_setting_diff.py --selftest  # 5 case + 2 check 
 | 吃 `Td` 的 topic 方法（topic type object / input peer / input user） | 需要 `Td` 与 user/dialog manager | 造 `Td` 的 seam，或按 ABI 面 indirect 判 |
 | `SavedMessagesTopicId(DialogId, MessageForwardInfo*, DialogId)` | 需要转发信息对象 | 与 topic type object 一起做 |
 | `DialogPhoto` 的 8 个 `FileManager*` 函数（`get_profile_photo` / `get_dialog_photo` / `as_dialog_photo` / `as_profile_photo` / `is_same_dialog_photo` / 三个 `*_object`） | **blocked**：`FileManager` 是 `final : public Actor` 挡派生；构造器在 `FileManager.cpp:1312` 走 `G()->use_file_database()`，无 `Td` 即 `LOG_CHECK` abort（实测 stderr `[Global.h:916][&context != nullptr && context->get_id() == Global::ID]`），内部 `Context` 虚接口无法单独使用 | 上游去掉构造器里的 `G()` 依赖，或提供可注入的 `FileManager` 接口；探针里的 `static_assert(std::is_final_v<td::FileManager>)` 会在去掉 `final` 时让重编失败 |
-| `UserPrivacySetting` 的 `Type::Size` 两条 `UNREACHABLE`（`get_user_privacy_setting_object` / `get_input_privacy_key` 的 `default:`） | `type_` 私有且无默认构造，公开 API 造不出 `Size`（F305） | 上游新增 public 构造或 `operator Type` 让 Size 可达 |
+### wire 面 `--screen` 阻塞集（2026-12-08，F602/F603）
+
+`python tools/wire_scan.py --screen` 把 `td/telegram/*.hpp` 里的 `template store/parse` 逐类实例化（126 类：`ok=88` / `context=27` / `other=11`）；`ok` 才可裸驱动，`hint` 列只是必要条件。阻塞的 38 类按第一错误分组：
+
+| 组 | 类 | 原因 | 回流条件 |
+|---|---|---|---|
+| `context`（27） | `BackgroundInfo`、`BusinessInfo`、`BusinessIntro`、`ChatTheme`、`Game`、`InputInvoice`、`MessageInputReplyTo`、`MessageQuote`、`MessageReaction(s)`、`MessageReactor`、`MessageReplyInfo`、`ProfileShareTheme`、`ReactionManager::{Effect,Effects,Reaction,Reactions}`、`RichText`、`SendCodeHelper`、`SharedDialog`、`StarGift`、`StarGiftAttributeSticker`、`ThemeSettings`、`TonNft`、`TonWalletCard(Sticker)`、`WebApp` | 模板体或嵌套字段读 `context()`（`TlStorerUnsafe` 无该成员） | 造 `Td` seam，或上游拆掉该字段的 context 依赖 |
+| `other`（11） | `DraftMessage`、`PollManager::Poll`、`PollOption`、`RepliedMessageInfo`、`RichMessage(Media)`、`StickerPhotoSize`、`ForumTopic`、`ReactionNotificationSettings`、`MessageExtendedMedia`、`StarGiftId` | LogEvent 家族（`store_message_content`/`store_draft_message_content`/`StickerSetId::store` 只对 `LogEventStorer*` 声明，`LogEventParser*` 构造器调 `G()`）、TU 内缺 `FormattedText` 声明、`ServerMessageId` 没有 `store` | 造 `Global` 上下文或拆 LogEvent 依赖；补 `ServerMessageId::store`；补 include 重扫（逐类见 F603） |
+
+`ok=88` 中另有 22 个尚未建 lane（F604），是本仪器下一批 queue。`--screen` 不传 `-fno-access-control`，`RichMessage` 的 protected 报错只是表象（加上该 flag 后仍落到 `RichMessageMedia`）。
 
 ## 5. 失效条件
 
