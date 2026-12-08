@@ -72,4 +72,11 @@ impl StarGiftAttributeRarityWire {
         let rarity_permille = if has_rarity_permille { reader.fetch_int() } else { -1 };
         StarGiftAttributeRarityWire { type_, rarity_permille }
     }
+
+    /// `StarGiftAttributeRarity::is_valid`
+    /// (`StarGiftAttributeRarity.h:31-33`): a `Permille` type must sit in
+    /// `0..1000`; every other type is valid regardless of the permille.
+    pub fn is_valid(&self) -> bool {
+        self.type_ != RARITY_TYPE_PERMILLE || (0..=1000).contains(&self.rarity_permille)
+    }
 }
