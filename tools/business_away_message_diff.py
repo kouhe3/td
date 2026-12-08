@@ -84,8 +84,8 @@ def hexs(data: bytes) -> str:
     return data.hex() if data else "-"
 
 
-def schedule_wire(type_: int, start: int = 0, end: int = 0, extra_flags: int = 0) -> bytes:
-    flags = extra_flags & ~3
+def schedule_wire(type_: int, start: int = 0, end: int = 0) -> bytes:
+    flags = 0
     if start:
         flags |= 1
     if end:
@@ -321,24 +321,6 @@ def field(line: str, key: str) -> str:
         if token.startswith(key + "="):
             return token[len(key) + 1 :]
     raise KeyError(key)
-
-
-def parse_msg_line(line: str):
-    _, shortcut, offline, rf, nu, rest = line.split(" ", 5)
-    tokens = rest.split(" ")
-    count = int(nu.split("=")[1])
-    users = tokens[:count]
-    nx = int(tokens[count].split("=")[1])
-    excluded = tokens[count + 1 : count + 1 + nx]
-    tail = tokens[count + 1 + nx :]
-    return {
-        "shortcut": int(shortcut.split("=")[1]),
-        "offline": int(offline.split("=")[1]),
-        "rf": int(rf.split("=")[1]),
-        "users": users,
-        "excluded": excluded,
-        "rest": tail,
-    }
 
 
 def selftest(cpp_lines: dict[str, list[str]]) -> bool:
