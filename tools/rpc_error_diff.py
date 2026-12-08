@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/rpc_probe2.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/rpc_probe2.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/rpc_error_probe.exe"
 DEFAULT_FIXTURE = REPO / "tools/fixtures/auth_key_sample.json"
 RPC_ERROR_ID = "19ca4421"

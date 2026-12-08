@@ -6,11 +6,11 @@
 // `write_prepare_inplace` prepends the 4-byte little-endian length (with the
 // quick-ack bit in the high bit) and appends random padding when asked.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
-//       -I C:/tmp/td-build/tdutils tools/fixtures/framing_probe.cpp \
-//       -Wl,--start-group C:/tmp/td-build/libtdmtproto.a \
-//       C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a \
+//       -I C:/projects/td/.td-build/tdutils tools/fixtures/framing_probe.cpp \
+//       -Wl,--start-group C:/projects/td/.td-build/libtdmtproto.a \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a \
 //       -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -liphlpapi -o framing_probe.exe
 
 #include "td/mtproto/TcpTransport.h"

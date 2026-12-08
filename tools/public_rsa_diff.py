@@ -23,9 +23,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/public_rsa_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/public_rsa_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/public_rsa_probe.exe"
-RSA_CPP = "C:/tmp/td-probe/rsa_probe.exe"
+RSA_CPP = "C:/projects/td/.td-probe/rsa_probe.exe"
 PEM_DIR = REPO / "work" / "rsa"
 
 MAIN_PEM = """-----BEGIN RSA PUBLIC KEY-----

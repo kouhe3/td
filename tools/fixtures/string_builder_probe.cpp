@@ -28,12 +28,12 @@
 // empty ("-") whenever the op appended nothing, including after an error. `` is not a line
 // separator, lines starting with '#' and empty lines are skipped.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -I <repo> -I <repo>/tdutils -I <repo>/tdactor -I <repo>/tdnet
-//       -I <repo>/tddb -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto
+//       -I <repo>/tddb -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto
 //       tools/fixtures/string_builder_probe.cpp -Wl,--start-group
-//       C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group
-//       -lssl -lcrypto -lws2_32 -lpsapi -o C:/tmp/td-probe/string_builder_probe.exe
+//       C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group
+//       -lssl -lcrypto -lws2_32 -lpsapi -o C:/projects/td/.td-probe/string_builder_probe.exe
 
 #include "td/utils/StringBuilder.h"
 

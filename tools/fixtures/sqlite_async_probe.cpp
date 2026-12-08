@@ -22,11 +22,11 @@
 // Build (`SqliteKeyValueAsync.cpp` is in libtddb.a):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I tddb -I C:/tmp/td-build/tdutils tools/fixtures/sqlite_async_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/tdutils/libtdutils.a
-//   C:/tmp/td-build/tdactor/libtdactor.a C:/tmp/td-build/sqlite/libtdsqlite.a
+//   -I tdactor -I tddb -I C:/projects/td/.td-build/tdutils tools/fixtures/sqlite_async_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/tdutils/libtdutils.a
+//   C:/projects/td/.td-build/tdactor/libtdactor.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi
-//   -o C:/tmp/td-probe/sqlite_async_probe.exe
+//   -o C:/projects/td/.td-probe/sqlite_async_probe.exe
 
 #include "td/actor/ConcurrentScheduler.h"
 #include "td/actor/actor.h"

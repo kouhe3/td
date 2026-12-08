@@ -34,10 +34,10 @@
 // group):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I tdutils -I tdactor
-//   -I C:/tmp/td-build/tdutils tools/fixtures/usernames_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/libtdutils.a C:/tmp/td-build/libtdactor.a -Wl,--end-group
-//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/tmp/td-probe/usernames_probe.exe
+//   -I C:/projects/td/.td-build/tdutils tools/fixtures/usernames_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/libtdutils.a C:/projects/td/.td-build/libtdactor.a -Wl,--end-group
+//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/projects/td/.td-probe/usernames_probe.exe
 //
 // Measured behaviour this probe encodes (docs/facts.md F205): the constructor
 // filters empty and duplicate names first, `deletable` clears `editable`, only

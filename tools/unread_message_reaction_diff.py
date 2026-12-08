@@ -47,7 +47,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/unread_message_reaction_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/unread_message_reaction_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/unread_message_reaction_probe.exe"
 WORK = REPO / "work" / "unread_message_reaction"
 

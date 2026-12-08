@@ -67,7 +67,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/tqueue_binlog_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/tqueue_binlog_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/tqueue_binlog_probe.exe"
 WORK = REPO / "work" / "tqueue-b"
 

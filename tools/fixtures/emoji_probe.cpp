@@ -22,13 +22,13 @@
 //   * `remove_emoji_modifiers(.., false)` keeps the variation selector;
 //   * `remove_emoji_selectors` is the identity for anything `is_emoji` rejects.
 //
-// Build from the repo root against a configured C:/tmp/td-build:
+// Build from the repo root against a configured C:/projects/td/.td-build:
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I C:/tmp/td-build/tdutils tools/fixtures/emoji_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/tdutils/libtdutils.a
-//   C:/tmp/td-build/tdactor/libtdactor.a -Wl,--end-group
+//   -I tdactor -I C:/projects/td/.td-build/tdutils tools/fixtures/emoji_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/tdutils/libtdutils.a
+//   C:/projects/td/.td-build/tdactor/libtdactor.a -Wl,--end-group
 //   -lssl -lcrypto -lz -lws2_32 -lpsapi -lcrypt32 -lsecur32 -lmswsock -liphlpapi -ldnsapi
-//   -o C:/tmp/td-probe/emoji_probe.exe
+//   -o C:/projects/td/.td-probe/emoji_probe.exe
 
 #include "td/utils/emoji.h"
 

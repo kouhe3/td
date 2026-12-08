@@ -35,9 +35,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CPP = Path("C:/tmp/td-build/libtdjson.dll")
+CPP = Path("C:/projects/td/.td-build/libtdjson.dll")
 RS = ROOT / "rust" / "target" / "x86_64-pc-windows-gnu" / "release" / "tdjson_rs.dll"
-EXPECTED_CPP_MD5 = "0398814038978aaeef7f8d6ac62bb8ff"
+EXPECTED_CPP_MD5 = "bdabc313b4747a177ee07e5de1d76f8e"
 ORACLE_COMMIT = "1b9efe84d6e9a2e2f6eadeeea32b0726d2b8c25d"
 PYTHON = sys.executable
 UCrt = "C:/msys64/ucrt64/bin"

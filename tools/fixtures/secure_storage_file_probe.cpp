@@ -34,11 +34,11 @@
 // needed on top of it):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I C:/tmp/td-build/tdutils tools/fixtures/secure_storage_file_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I tdactor -I C:/projects/td/.td-build/tdutils tools/fixtures/secure_storage_file_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi -lshell32
-//   -o C:/tmp/td-probe/secure_storage_file_probe.exe
+//   -o C:/projects/td/.td-probe/secure_storage_file_probe.exe
 //
 // Measured behaviour (docs/facts.md F244 for the primitives): the prefix length
 // is `((32 + 15 + n) & -16) - n` and its first byte is that length; the AES key

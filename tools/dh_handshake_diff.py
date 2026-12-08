@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/dh_handshake_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/dh_handshake_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/dh_handshake_probe.exe"
 
 # RFC 3526 group 14: a 2048-bit safe prime. p mod 8 = 7, mod 3 = 2, mod 5 = 4,

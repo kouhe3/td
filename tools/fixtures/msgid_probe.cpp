@@ -7,11 +7,11 @@
 // server time with Random::secure_int32, so only its high bits, its %4 == 0
 // invariant and monotonicity are comparable across implementations.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
-//       -I C:/tmp/td-build/tdutils tools/fixtures/msgid_probe.cpp \
-//       -Wl,--start-group C:/tmp/td-build/libtdmtproto.a \
-//       C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a \
+//       -I C:/projects/td/.td-build/tdutils tools/fixtures/msgid_probe.cpp \
+//       -Wl,--start-group C:/projects/td/.td-build/libtdmtproto.a \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a \
 //       -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -liphlpapi -o msgid_probe.exe
 
 #include "td/mtproto/AuthData.h"

@@ -20,7 +20,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-build/tddb/binlog_dump.exe"
+DEFAULT_CPP = "C:/projects/td/.td-build/tddb/binlog_dump.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/binlog_head.exe"
 DEFAULT_BINLOG = REPO / "work/tdlib-oracle/td_test.binlog"
 

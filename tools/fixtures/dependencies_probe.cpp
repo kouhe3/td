@@ -26,7 +26,7 @@
 // in their headers but define neither in their .cpp files, and
 // `BusinessChatLink` does not declare them at all. Any instantiation fails to
 // link. Machine trigger point (run again if upstream adds the definitions):
-//   nm C:/tmp/td-build/libtdcore.a | grep -E 'FactCheck|BotVerification|ChatTheme' | grep -E 'store|parse'
+//   nm C:/projects/td/.td-build/libtdcore.a | grep -E 'FactCheck|BotVerification|ChatTheme' | grep -E 'store|parse'
 // which prints nothing today.
 //
 // Commands (blank lines and '#' comments skipped):
@@ -38,16 +38,16 @@
 // Output (one line per command):
 //   <cmd> users=<id,id|->   sorted ascending
 //
-// Build from the repo root against a configured C:/tmp/td-build:
+// Build from the repo root against a configured C:/projects/td/.td-build:
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -fno-access-control -I . -I td/generate/auto
-//   -I tdutils -I tdactor -I tdnet -I C:/tmp/td-build/tdutils tools/fixtures/dependencies_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
-//   C:/tmp/td-build/tdtl/libtdtl.a C:/tmp/td-build/tde2e/libtde2e.a
-//   C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/sqlite/libtdsqlite.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I tdutils -I tdactor -I tdnet -I C:/projects/td/.td-build/tdutils tools/fixtures/dependencies_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tdnet/libtdnet.a
+//   C:/projects/td/.td-build/tdtl/libtdtl.a C:/projects/td/.td-build/tde2e/libtde2e.a
+//   C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi -lcrypt32 -lsecur32
-//   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/dependencies_probe.exe
+//   -lmswsock -liphlpapi -ldnsapi -o C:/projects/td/.td-probe/dependencies_probe.exe
 
 #include "td/telegram/BotVerification.h"
 #include "td/telegram/BusinessRecipients.h"

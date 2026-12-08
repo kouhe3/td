@@ -10,11 +10,11 @@
 // and ` domain=<hex>` when it emulates TLS (get_domain() CHECKs emulate_tls()).
 // Rejected secrets print: status=err code=<n> message=<text>
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
-//       -I C:/tmp/td-build/tdutils tools/fixtures/proxy_secret_probe.cpp \
-//       -Wl,--start-group C:/tmp/td-build/libtdmtproto.a \
-//       C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a \
+//       -I C:/projects/td/.td-build/tdutils tools/fixtures/proxy_secret_probe.cpp \
+//       -Wl,--start-group C:/projects/td/.td-build/libtdmtproto.a \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a \
 //       -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -liphlpapi -o proxy_secret_probe.exe
 
 #include "td/mtproto/ProxySecret.h"

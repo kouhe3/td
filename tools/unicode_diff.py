@@ -45,7 +45,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/unicode_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/unicode_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/unicode_probe.exe"
 WORK = REPO / "work" / "unicode"
 SOURCE = REPO / "tdutils" / "td" / "utils" / "unicode.cpp"

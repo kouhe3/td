@@ -95,13 +95,13 @@
 //     `encryption_type_`, which is not reset by `init` -- not measured further,
 //     since it is outside the write path.
 //
-// Build from the repo root against a configured C:/tmp/td-build (-lz is needed
+// Build from the repo root against a configured C:/projects/td/.td-build (-lz is needed
 // because td::crc32 is zlib's crc32):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I tdutils -I tdactor
-//   -I tddb -I C:/tmp/td-build/tdutils tools/fixtures/binlog_write_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/tddb/libtddb.a
-//   C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group
-//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/tmp/td-probe/binlog_write_probe.exe
+//   -I tddb -I C:/projects/td/.td-build/tdutils tools/fixtures/binlog_write_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/tddb/libtddb.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group
+//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/projects/td/.td-probe/binlog_write_probe.exe
 
 #include "td/db/binlog/Binlog.h"
 

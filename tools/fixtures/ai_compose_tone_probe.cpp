@@ -79,17 +79,17 @@
 //   tn <hex>
 //   teq=<0|1> hash=<i64>
 //
-// Build from the repo root against a configured C:/tmp/td-build (the same
+// Build from the repo root against a configured C:/projects/td/.td-build (the same
 // library group `ai_compose_tone_example_probe.cpp` documents):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I tdnet -I C:/tmp/td-build/tdutils tools/fixtures/ai_compose_tone_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
-//   C:/tmp/td-build/tdtl/libtdtl.a C:/tmp/td-build/tde2e/libtde2e.a
-//   C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/sqlite/libtdsqlite.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I tdactor -I tdnet -I C:/projects/td/.td-build/tdutils tools/fixtures/ai_compose_tone_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tdnet/libtdnet.a
+//   C:/projects/td/.td-build/tdtl/libtdtl.a C:/projects/td/.td-build/tde2e/libtde2e.a
+//   C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi -lcrypt32 -lsecur32
-//   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/ai_compose_tone_probe.exe
+//   -lmswsock -liphlpapi -ldnsapi -o C:/projects/td/.td-probe/ai_compose_tone_probe.exe
 
 #include "td/telegram/AiComposeTone.h"
 

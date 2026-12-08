@@ -20,12 +20,12 @@
 // those cases go through --check, one process each. operator[] out of range is
 // UB in td, not a contract, and is never exercised.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
 //       -I <repo>/tdactor -I <repo>/tdnet -I <repo>/tddb \
-//       -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto \
+//       -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto \
 //       tools/fixtures/slice_ptr_probe.cpp -Wl,--start-group \
-//       C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group \
 //       -lssl -lcrypto -lws2_32 -lpsapi -o slice_ptr_probe.exe
 
 #include "td/utils/Slice.h"

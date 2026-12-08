@@ -20,7 +20,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/buffer_slice_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/buffer_slice_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/buffer_slice_probe.exe"
 WORK = REPO / "work" / "buffer"
 

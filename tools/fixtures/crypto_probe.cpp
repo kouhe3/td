@@ -31,13 +31,13 @@
 // iterations > 0 (`CHECK(iteration_count > 0)`, crypto.cpp:945); AesCtrState
 // needs a 32-byte key and a 16-byte iv (crypto.cpp:683-684).
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
 //       -I <repo>/tdactor -I <repo>/tdnet -I <repo>/tddb \
-//       -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto \
+//       -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto \
 //       tools/fixtures/crypto_probe.cpp -Wl,--start-group \
-//       C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group \
-//       -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/tmp/td-probe/crypto_probe.exe
+//       C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group \
+//       -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/projects/td/.td-probe/crypto_probe.exe
 
 #include "td/utils/crypto.h"
 

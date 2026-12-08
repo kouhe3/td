@@ -21,11 +21,11 @@
 // Build (`SavedMessagesTopicId.cpp` lives in libtdcore.a):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I tddb -I C:/tmp/td-build/tdutils tools/fixtures/topic_id_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I tdactor -I tddb -I C:/projects/td/.td-build/tdutils tools/fixtures/topic_id_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi
-//   -o C:/tmp/td-probe/topic_id_probe.exe
+//   -o C:/projects/td/.td-probe/topic_id_probe.exe
 
 #include "td/telegram/DialogId.h"
 #include "td/telegram/ForumTopicId.h"

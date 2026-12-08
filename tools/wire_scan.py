@@ -69,7 +69,7 @@ FLAGS = [
     "-I",
     str(REPO / "tdmtproto"),
     "-I",
-    "C:/tmp/td-build/tdutils",
+    "C:/projects/td/.td-build/tdutils",
 ]
 
 # `template <class T> <ret> Cls::store(T &)` / `Cls::parse(T &)`; the return type

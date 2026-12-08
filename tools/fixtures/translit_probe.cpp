@@ -24,12 +24,12 @@
 // the word; the one deliberately malformed payload (c0af, an overlong "/") has a
 // length-valid shape and shows the re-encoding through append_utf8_character.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
 //       -I <repo>/tdactor -I <repo>/tdnet -I <repo>/tddb \
-//       -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto \
+//       -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto \
 //       tools/fixtures/translit_probe.cpp -Wl,--start-group \
-//       C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group \
 //       -lssl -lcrypto -lws2_32 -lpsapi -o translit_probe.exe
 
 #include "td/utils/translit.h"

@@ -10,3 +10,4 @@
 /tdlib/
 vcpkg/
 .clang-tidy
+.td-probe/

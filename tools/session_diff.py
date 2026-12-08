@@ -26,7 +26,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/session_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/session_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/session_probe.exe"
 
 BAD_MSG_CODES = [16, 17, 18, 19, 20, 32, 33, 34, 35, 64, 99]

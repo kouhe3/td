@@ -18,12 +18,12 @@
 // `store` writes only the fields, exactly like the generated storers; `full`
 // prepends the constructor id, so a `parse_*` of `full` exercises dispatch.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
-//       -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto \
-//       tools/fixtures/svc_msg_probe.cpp -Wl,--start-group C:/tmp/td-build/libtdmtproto.a \
-//       C:/tmp/td-build/libtdapi.a C:/tmp/td-build/tdutils/libtdutils.a \
-//       C:/tmp/td-build/tdactor/libtdactor.a -Wl,--end-group -lssl -lcrypto -lz \
+//       -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto \
+//       tools/fixtures/svc_msg_probe.cpp -Wl,--start-group C:/projects/td/.td-build/libtdmtproto.a \
+//       C:/projects/td/.td-build/libtdapi.a C:/projects/td/.td-build/tdutils/libtdutils.a \
+//       C:/projects/td/.td-build/tdactor/libtdactor.a -Wl,--end-group -lssl -lcrypto -lz \
 //       -lws2_32 -liphlpapi -lcrypt32 -lpsapi -lmswsock -o svc_msg_probe.exe
 
 #include "td/mtproto/mtproto_api.h"

@@ -35,7 +35,7 @@ round-trips, which is a separate criterion shape.
 
 Machine trigger point for that follow-up (prints nothing today, because the
 ledger only scans `.cpp`):
-    nm C:/tmp/td-build/libtdcore.a | grep -E 'FactCheck|BotVerification|ChatTheme' | grep -E 'store|parse'
+    nm C:/projects/td/.td-build/libtdcore.a | grep -E 'FactCheck|BotVerification|ChatTheme' | grep -E 'store|parse'
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/dependencies_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/dependencies_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/dependencies_probe.exe"
 WORK = REPO / "work" / "dependencies"
 

@@ -56,19 +56,19 @@
 //     -1000000000000 - channel_id);
 //   * a null object_ptr trips `CHECK(completion != nullptr)` in the ctor.
 //
-// Build from the repo root against a configured C:/tmp/td-build. The lane needs
+// Build from the repo root against a configured C:/projects/td/.td-build. The lane needs
 // `Dependencies.cpp`, whose `resolve_force` pulls in Td/UserManager/ChatManager
 // (and through them the binlog), so tddb/libtddb.a and sqlite/libtdsqlite.a are
 // in the group as well:
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I tdnet -I C:/tmp/td-build/tdutils tools/fixtures/todo_completion_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
-//   C:/tmp/td-build/tdtl/libtdtl.a C:/tmp/td-build/tde2e/libtde2e.a
-//   C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/sqlite/libtdsqlite.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I tdactor -I tdnet -I C:/projects/td/.td-build/tdutils tools/fixtures/todo_completion_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tdnet/libtdnet.a
+//   C:/projects/td/.td-build/tdtl/libtdtl.a C:/projects/td/.td-build/tde2e/libtde2e.a
+//   C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi -lcrypt32 -lsecur32
-//   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/todo_completion_probe.exe
+//   -lmswsock -liphlpapi -ldnsapi -o C:/projects/td/.td-probe/todo_completion_probe.exe
 
 #include "td/telegram/ToDoCompletion.h"
 

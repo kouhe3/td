@@ -2,11 +2,11 @@
 // Reads: <auth_key_hex> <plaintext_hex> [X]
 // Writes: msg_key, aes_key, aes_iv, ciphertext (all hex, one per line).
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
-//       -I C:/tmp/td-build/tdutils tools/fixtures/msgprobe.cpp \
-//       -Wl,--start-group C:/tmp/td-build/libtdmtproto.a \
-//       C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a \
+//       -I C:/projects/td/.td-build/tdutils tools/fixtures/msgprobe.cpp \
+//       -Wl,--start-group C:/projects/td/.td-build/libtdmtproto.a \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a \
 //       -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -liphlpapi -o msgprobe.exe
 
 #include "td/mtproto/KDF.h"

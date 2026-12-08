@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/public_rsa_cdn_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/public_rsa_cdn_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/public_rsa_cdn_probe.exe"
 PEM_DIR = REPO / "work" / "rsa"
 
@@ -89,7 +89,7 @@ def fingerprint_of(pem_text: str, env: dict[str, str]) -> int:
 
     path = PEM_DIR / "cdn_probe_fingerprint.pem"
     path.write_text(pem_text)
-    proc = subprocess.run(["C:/tmp/td-probe/rsa_probe.exe", str(path), "fingerprint"], capture_output=True, env=env)
+    proc = subprocess.run(["C:/projects/td/.td-probe/rsa_probe.exe", str(path), "fingerprint"], capture_output=True, env=env)
     match = re.search(r"fingerprint=(-?\d+)", proc.stdout.decode("utf-8", "replace"))
     if match is None:
         raise RuntimeError(f"rsa_probe gave no fingerprint: {proc.stdout!r}")

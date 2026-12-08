@@ -50,7 +50,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/bot_verifier_settings_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/bot_verifier_settings_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/bot_verifier_settings_probe.exe"
 WORK = REPO / "work" / "bot_verifier_settings"
 

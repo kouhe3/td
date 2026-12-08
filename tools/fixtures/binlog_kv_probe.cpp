@@ -90,13 +90,13 @@
 //     agree instead of dying.
 //   * `raw` needs the KV closed: the file is write-locked by the open Binlog.
 //
-// Build from the repo root against a configured C:/tmp/td-build (-lz is needed
+// Build from the repo root against a configured C:/projects/td/.td-build (-lz is needed
 // because td::crc32 is zlib's crc32, like in binlog_write_probe.cpp):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I tdutils -I tdactor
-//   -I tddb -I C:/tmp/td-build/tdutils tools/fixtures/binlog_kv_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/tddb/libtddb.a
-//   C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group
-//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/tmp/td-probe/binlog_kv_probe.exe
+//   -I tddb -I C:/projects/td/.td-build/tdutils tools/fixtures/binlog_kv_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/tddb/libtddb.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group
+//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/projects/td/.td-probe/binlog_kv_probe.exe
 
 #include "td/db/BinlogKeyValue.h"
 #include "td/db/SeqKeyValue.h"

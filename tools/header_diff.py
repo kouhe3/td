@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MSYS_BIN = "C:/msys64/ucrt64/bin"
-DEFAULT_CPP = "C:/tmp/td-probe/header_probe.exe"
+DEFAULT_CPP = "C:/projects/td/.td-probe/header_probe.exe"
 DEFAULT_RS = REPO / "rust/target/x86_64-pc-windows-gnu/release/header_probe.exe"
 
 BASE = ["94575", "probe", "Windows 10", "1, TDLib 1.8.71", "en", "", "", "0", "0", "none"]

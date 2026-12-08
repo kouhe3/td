@@ -29,11 +29,11 @@
 // Build (`MessageId.cpp` lives in libtdcore.a):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I C:/tmp/td-build/tdutils tools/fixtures/message_id_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I C:/projects/td/.td-build/tdutils tools/fixtures/message_id_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi
-//   -o C:/tmp/td-probe/message_id_probe.exe
+//   -o C:/projects/td/.td-probe/message_id_probe.exe
 //
 // Measured behaviour this probe encodes (docs/facts.md F208): the ordinary
 // layout is `|31 server|17 local|1 zero|2 type|`, the scheduled layout is

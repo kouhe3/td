@@ -22,12 +22,12 @@
 // internal() / external() / get_raw_id() CHECK on their invalid inputs; that is
 // a process abort, not a value, so the script only feeds them valid ids.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
 //       -I <repo>/tdactor -I <repo>/tdnet -I <repo>/tddb \
-//       -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto \
+//       -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto \
 //       tools/fixtures/dc_id_probe.cpp -Wl,--start-group \
-//       C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group \
 //       -lssl -lcrypto -lws2_32 -lpsapi -o dc_id_probe.exe
 
 #include "td/telegram/net/DcId.h"

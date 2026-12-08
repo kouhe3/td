@@ -29,15 +29,15 @@
 // has only the log-form `td_api::to_string`):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I tdactor -I C:/tmp/td-build/tdutils tools/fixtures/td_api_objects_probe.cpp
-//   C:/tmp/td-build/CMakeFiles/tdjson_private.dir/td/generate/auto/td/telegram/td_api_json_*.cpp.obj
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
-//   C:/tmp/td-build/tdtl/libtdtl.a C:/tmp/td-build/tde2e/libtde2e.a
-//   C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/tdutils/libtdutils.a
-//   C:/tmp/td-build/tdactor/libtdactor.a C:/tmp/td-build/sqlite/libtdsqlite.a
+//   -I tdactor -I C:/projects/td/.td-build/tdutils tools/fixtures/td_api_objects_probe.cpp
+//   C:/projects/td/.td-build/CMakeFiles/tdjson_private.dir/td/generate/auto/td/telegram/td_api_json_*.cpp.obj
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tdnet/libtdnet.a
+//   C:/projects/td/.td-build/tdtl/libtdtl.a C:/projects/td/.td-build/tde2e/libtde2e.a
+//   C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/tdutils/libtdutils.a
+//   C:/projects/td/.td-build/tdactor/libtdactor.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi -lcrypt32 -lsecur32
-//   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/td_api_objects_probe.exe
+//   -lmswsock -liphlpapi -ldnsapi -o C:/projects/td/.td-probe/td_api_objects_probe.exe
 //
 // The printing rules this probe pins (docs/facts.md F234): `@type` first, fields
 // in declaration order, `int64` as a quoted string, `int32` as a number,

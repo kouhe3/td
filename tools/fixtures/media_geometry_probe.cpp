@@ -68,16 +68,16 @@
 // exists in the `tdjson_private` object library):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -fno-access-control -I . -I td/generate/auto
-//   -I tdutils -I tdactor -I tdnet -I tddb -I C:/tmp/td-build/tdutils
+//   -I tdutils -I tdactor -I tdnet -I tddb -I C:/projects/td/.td-build/tdutils
 //   tools/fixtures/media_geometry_probe.cpp
-//   C:/tmp/td-build/CMakeFiles/tdjson_private.dir/td/generate/auto/td/telegram/td_api_json_*.cpp.obj
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdnet/libtdnet.a
-//   C:/tmp/td-build/tdtl/libtdtl.a C:/tmp/td-build/tde2e/libtde2e.a
-//   C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/tdutils/libtdutils.a
-//   C:/tmp/td-build/tdactor/libtdactor.a C:/tmp/td-build/sqlite/libtdsqlite.a
+//   C:/projects/td/.td-build/CMakeFiles/tdjson_private.dir/td/generate/auto/td/telegram/td_api_json_*.cpp.obj
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tdnet/libtdnet.a
+//   C:/projects/td/.td-build/tdtl/libtdtl.a C:/projects/td/.td-build/tde2e/libtde2e.a
+//   C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/tdutils/libtdutils.a
+//   C:/projects/td/.td-build/tdactor/libtdactor.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi -lcrypt32 -lsecur32
-//   -lmswsock -liphlpapi -ldnsapi -o C:/tmp/td-probe/media_geometry_probe.exe
+//   -lmswsock -liphlpapi -ldnsapi -o C:/projects/td/.td-probe/media_geometry_probe.exe
 //
 // Measured behaviour this probe encodes (docs/facts.md F239): a single bad
 // dimension zeroes the pair, non-finite doubles become 0, rotation is clamped to

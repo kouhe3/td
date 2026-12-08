@@ -35,8 +35,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ORACLE = Path("C:/tmp/td-build/libtdjson.dll")
-EXPECTED_MD5 = "0398814038978aaeef7f8d6ac62bb8ff"
+ORACLE = Path("C:/projects/td/.td-build/libtdjson.dll")
+EXPECTED_MD5 = "bdabc313b4747a177ee07e5de1d76f8e"
 OUT = ROOT / "rust" / "src" / "client_options.rs"
 DB = ROOT / "work" / "gen-client-db"
 

@@ -37,12 +37,12 @@
 //   * `erase_batch` takes `next_event_id(0)` (the counter does not move) and then
 //     erases one id at a time.
 //
-// Build from the repo root against a configured C:/tmp/td-build:
+// Build from the repo root against a configured C:/projects/td/.td-build:
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I tddb -I tdutils -I tdactor
-//   -I C:/tmp/td-build/tdutils tools/fixtures/tqueue_binlog_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/tdutils/libtdutils.a
-//   C:/tmp/td-build/tdactor/libtdactor.a -Wl,--end-group
-//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/tmp/td-probe/tqueue_binlog_probe.exe
+//   -I C:/projects/td/.td-build/tdutils tools/fixtures/tqueue_binlog_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/tdutils/libtdutils.a
+//   C:/projects/td/.td-build/tdactor/libtdactor.a -Wl,--end-group
+//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/projects/td/.td-probe/tqueue_binlog_probe.exe
 
 #include "td/db/TQueue.h"
 #include "td/db/DbKey.h"

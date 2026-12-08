@@ -49,9 +49,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_language_pack
 
-CPP = Path("C:/tmp/td-build/libtdjson.dll")
+CPP = Path("C:/projects/td/.td-build/libtdjson.dll")
 RS = Path(__file__).resolve().parents[1] / "rust/target/x86_64-pc-windows-gnu/release/tdjson_rs.dll"
-EXPECTED_CPP_MD5 = "0398814038978aaeef7f8d6ac62bb8ff"
+EXPECTED_CPP_MD5 = "bdabc313b4747a177ee07e5de1d76f8e"
 SCHEMA = Path(__file__).resolve().parents[1] / "td/generate/scheme/td_api.tl"
 API_FUNCTIONS = Path(__file__).resolve().parents[1] / "rust/src/api_functions.rs"
 LANGPACK_ROOT = Path("work/langpack")

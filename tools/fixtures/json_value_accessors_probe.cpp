@@ -37,11 +37,11 @@
 // Build (`JsonValue.cpp` lives in libtdcore.a):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I td/generate/auto -I tdutils
-//   -I C:/tmp/td-build/tdutils tools/fixtures/json_value_accessors_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a
+//   -I C:/projects/td/.td-build/tdutils tools/fixtures/json_value_accessors_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a
 //   -Wl,--end-group -lssl -lcrypto -lz -lws2_32 -lpsapi
-//   -o C:/tmp/td-probe/json_value_accessors_probe.exe
+//   -o C:/projects/td/.td-probe/json_value_accessors_probe.exe
 //
 // Measured quirks this probe encodes: `_int` and `_long` static_cast a double
 // outside the target range or NaN, which the compiler turns into `cvttsd2si`;

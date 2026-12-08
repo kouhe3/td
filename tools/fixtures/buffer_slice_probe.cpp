@@ -15,16 +15,16 @@
 // BufferSlice::as_mutable_slice() does *not* copy on write: a clone aliases the
 // same allocation, so mutating a clone is visible through the original.
 //
-// Build (from a configured C:/tmp/td-build):
+// Build (from a configured C:/projects/td/.td-build):
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I <repo> -I <repo>/tdutils \
 //       -I <repo>/tdactor -I <repo>/tdnet -I <repo>/tddb \
-//       -I C:/tmp/td-build/tdutils -I <repo>/td/generate/auto \
+//       -I C:/projects/td/.td-build/tdutils -I <repo>/td/generate/auto \
 //       tools/fixtures/buffer_slice_probe.cpp -Wl,--start-group \
-//       C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a \
-//       C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tddb/libtddb.a \
-//       C:/tmp/td-build/tdnet/libtdnet.a C:/tmp/td-build/tde2e/libtde2e.a \
-//       C:/tmp/td-build/tdutils/libtdutils.a C:/tmp/td-build/tdactor/libtdactor.a \
-//       C:/tmp/td-build/sqlite/libtdsqlite.a -Wl,--end-group \
+//       C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a \
+//       C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tddb/libtddb.a \
+//       C:/projects/td/.td-build/tdnet/libtdnet.a C:/projects/td/.td-build/tde2e/libtde2e.a \
+//       C:/projects/td/.td-build/tdutils/libtdutils.a C:/projects/td/.td-build/tdactor/libtdactor.a \
+//       C:/projects/td/.td-build/sqlite/libtdsqlite.a -Wl,--end-group \
 //       -lssl -lcrypto -lz -lws2_32 -liphlpapi -lcrypt32 -lpsapi -lmswsock \
 //       -lshell32 -o buffer_slice_probe.exe
 

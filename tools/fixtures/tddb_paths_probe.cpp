@@ -59,20 +59,20 @@
 //     `if (res.back() != TD_DIR_SLASH) res += TD_DIR_SLASH;` appends in td are
 //     no-ops here -- they are ported anyway, since only the measurement says so.
 //
-// Build from the repo root against a configured C:/tmp/td-build. `check_parameters`
+// Build from the repo root against a configured C:/projects/td/.td-build. `check_parameters`
 // lives in td/telegram/TdDb.cpp, which is compiled into libtdcore.a, so the link
 // set is larger than the other lanes' (-lz for crc32, -lcrypt32 for the
 // certificate store, -lmswsock for AcceptEx, all pulled in by tdcore/tdnet):
 //
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I tdutils -I tdactor -I tddb
-//   -I C:/tmp/td-build/tdutils tools/fixtures/tddb_paths_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/libtdcore.a C:/tmp/td-build/libtdapi.a
-//   C:/tmp/td-build/tdnet/libtdnet.a C:/tmp/td-build/tddb/libtddb.a
-//   C:/tmp/td-build/tdactor/libtdactor.a C:/tmp/td-build/tde2e/libtde2e.a
-//   C:/tmp/td-build/libtdmtproto.a C:/tmp/td-build/tdutils/libtdutils.a
-//   C:/tmp/td-build/sqlite/libtdsqlite.a -Wl,--end-group
+//   -I C:/projects/td/.td-build/tdutils tools/fixtures/tddb_paths_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/libtdcore.a C:/projects/td/.td-build/libtdapi.a
+//   C:/projects/td/.td-build/tdnet/libtdnet.a C:/projects/td/.td-build/tddb/libtddb.a
+//   C:/projects/td/.td-build/tdactor/libtdactor.a C:/projects/td/.td-build/tde2e/libtde2e.a
+//   C:/projects/td/.td-build/libtdmtproto.a C:/projects/td/.td-build/tdutils/libtdutils.a
+//   C:/projects/td/.td-build/sqlite/libtdsqlite.a -Wl,--end-group
 //   -lssl -lcrypto -lz -lcrypt32 -lmswsock -lws2_32 -lpsapi
-//   -o C:/tmp/td-probe/tddb_paths_probe.exe
+//   -o C:/projects/td/.td-probe/tddb_paths_probe.exe
 
 #include "td/db/binlog/BinlogEvent.h"
 #include "td/db/binlog/BinlogInterface.h"

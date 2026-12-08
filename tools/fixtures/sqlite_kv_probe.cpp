@@ -58,12 +58,12 @@
 //   * `commit` without a matching `begin` is `Status::Error("No matching begin
 //     for commit")`, because the counter lives on the shared RawSqliteDb.
 //
-// Build from the repo root against a configured C:/tmp/td-build:
+// Build from the repo root against a configured C:/projects/td/.td-build:
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I sqlite -I tddb
-//   -I tdutils -I tdactor -I C:/tmp/td-build/tdutils tools/fixtures/sqlite_kv_probe.cpp
-//   -Wl,--start-group C:/tmp/td-build/tddb/libtddb.a C:/tmp/td-build/sqlite/libtdsqlite.a
-//   C:/tmp/td-build/tdutils/libtdutils.a -Wl,--end-group
-//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/tmp/td-probe/sqlite_kv_probe.exe
+//   -I tdutils -I tdactor -I C:/projects/td/.td-build/tdutils tools/fixtures/sqlite_kv_probe.cpp
+//   -Wl,--start-group C:/projects/td/.td-build/tddb/libtddb.a C:/projects/td/.td-build/sqlite/libtdsqlite.a
+//   C:/projects/td/.td-build/tdutils/libtdutils.a -Wl,--end-group
+//   -lssl -lcrypto -lz -lws2_32 -lpsapi -o C:/projects/td/.td-probe/sqlite_kv_probe.exe
 //
 // Needs C:/msys64/ucrt64/bin on PATH at run time (libstdc++-6.dll, libwinpthread-1.dll).
 
