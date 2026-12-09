@@ -35,7 +35,7 @@ mod tqueue;
 
 use std::cell::RefCell;
 use std::fs::File;
-use std::io::Write;
+use std::io::{Seek, SeekFrom, Write};
 use std::rc::Rc;
 
 use binlog_crypto::{apply_keystream, derive_key, key_hash, Header, SERVICE_AES_CTR_ENCRYPTION};
@@ -120,16 +120,41 @@ impl Binlog {
         };
         if binlog.header.is_none() {
             if let Some(key) = binlog.key.clone() {
-                // `Binlog::init` reindexes a file opened with a key: the header
-                // frame is plaintext and everything after it is keystream.
+                // `Binlog::init` reindexes a file opened with a key: the live
+                // set is re-emitted behind a fresh header through `.new`, with
+                // the ids and flags it was written with. The replayed frames
+                // are still the ones just loaded, so the queue sees the old
+                // live set either way.
+                let mut processor = Processor::default();
+                for frame in &frames {
+                    if let Err(error) = processor.add(frame.clone()) {
+                        println!("replay err={error}");
+                    }
+                }
                 let (header, derived) = Header::generate(&key)?;
-                let raw = make_event(0, SERVICE_AES_CTR_ENCRYPTION, 0, &header.encode()).raw;
-                let file = binlog.file.as_mut().ok_or_else(|| "binlog closed".to_owned())?;
-                file.write_all(&raw).map_err(|error| format!("write: {error}"))?;
-                file.sync_all().map_err(|error| format!("sync: {error}"))?;
+                let mut regenerated = make_event(0, SERVICE_AES_CTR_ENCRYPTION, 0, &header.encode()).raw;
+                let mut body_len = 0usize;
+                for frame in processor.live() {
+                    let mut raw = frame.raw.clone();
+                    apply_keystream(&mut raw, &derived, &header.iv, body_len)?;
+                    regenerated.extend_from_slice(&raw);
+                    body_len += raw.len();
+                }
+                let new_path = format!("{path}.new");
+                binlog.file = None;
+                std::fs::write(&new_path, &regenerated).map_err(|error| format!("write {new_path}: {error}"))?;
+                std::fs::rename(&new_path, path).map_err(|error| format!("rename {new_path}: {error}"))?;
+                let mut file = File::options()
+                    .read(true)
+                    .write(true)
+                    .open(path)
+                    .map_err(|error| format!("reopen {path}: {error}"))?;
+                file.seek(SeekFrom::End(0)).map_err(|error| format!("seek {path}: {error}"))?;
+                binlog.file = Some(file);
                 binlog.header = Some(header);
                 binlog.derived = Some(derived);
-                binlog.cipher_offset = 0;
+                binlog.cipher_offset = body_len;
+                binlog.last_event_id = processor.last_event_id;
             }
         }
         Ok((binlog, frames))

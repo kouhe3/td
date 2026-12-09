@@ -36,6 +36,11 @@
 //     is the erased event's log_event_id, never a sequence number;
 //   * `erase_batch` takes `next_event_id(0)` (the counter does not move) and then
 //     erases one id at a time.
+//   * reopening a *plaintext* file with `--key raw` (the script starts with
+//     `attach`) makes `Binlog::init` regenerate it: a fresh 128-byte `-3`
+//     header plus the live frames (ids and flags preserved), and later pushes
+//     land behind that header; reopening with the same key leaves the file
+//     alone (`db_key_used_`).
 //
 // Build from the repo root against a configured C:/projects/td/.td-build:
 //   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I . -I tddb -I tdutils -I tdactor
