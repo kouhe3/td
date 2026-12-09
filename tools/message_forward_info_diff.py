@@ -30,10 +30,10 @@ Criteria:
       full origin, the imported flag alone, a full nested row, an outgoing-only
       nested row, an inconsistent nested row that store writes verbatim, a
       300-byte psa type, negative dates and ids, everything at once, and the
-      chat-origin wire that only `store` accepts) and twenty-two `p`/`pv`
-      shapes (the default object, truncations, unknown bits in all three flag
-      words, the nested reset, an empty psa string, trailing bytes, an empty
-      wire, and the `int32` user branch under `pv 32`);
+      chat-origin wire that only `store` accepts) and twenty-three `p`/`pv`
+      shapes (twenty-two `p` plus one `pv 32`: the default object, truncations,
+      unknown bits in all three flag words, the nested reset, an empty psa
+      string, trailing bytes, an empty wire, and the `int32` user branch);
   (b) FLOOR: a second oracle run prints the same lines;
   (c) two abort pairs: `--check p` with a chat origin sender and with a
       truncated sender dialog, both sides must die with empty stdout;
