@@ -12,7 +12,7 @@ branch at the queue layer: a plaintext queue file is reopened with
 `do_reindex` rewrites the file as a fresh `-3` header plus the live frames
 (ids and flags preserved) before the queue accepts new pushes.
 
-Three runs per side, on one path:
+Four runs per side, three of them on one path:
 
   1. `write.txt` (`--key empty`, fresh): pushes, a forget and a second queue,
      then `close` + `dumpfile`; the two files must be byte-identical;
@@ -21,6 +21,10 @@ Three runs per side, on one path:
      event into the encrypted generation;
   3. `attach2.txt` (`--key raw`): replay again (`db_key_used_ == true`); the
      file must be byte-identical before and after.
+  4. `attach2.txt` again, on a second path whose file exists only as
+     `<path>.new` (an interrupted `do_reindex`): `Binlog::init` renames the
+     orphan back (`Binlog.cpp:197-199`), replays the three live frames and
+     regenerates the file.
 
 Criteria:
 
@@ -37,6 +41,10 @@ Criteria:
       same narration and an unchanged file on both sides;
   (e) FLOOR: a second plaintext write is byte-identical and a second C++ run 2
       on a fresh copy of the plaintext file prints the same masked narration.
+  (f) the orphan `<path>.new` is restored and consumed: the narration is
+      `attach frames=3`, the regenerated file is 300 bytes with the same
+      header criteria as (b), and a stale `.new` next to an existing file is
+      ignored -- neither the main file nor the `.new` may change.
 
 The push in run 2 is what proves the regenerated generation is writable: it
 lands behind the fresh header with the next log id.
@@ -108,6 +116,7 @@ WRONG_SCRIPT = [
 PLAIN_SIZE = 256
 PLAIN_SHA256 = "a96c39b131fce04b1534ff01b961436c49ac246958f6e364771748537effa558"
 ENCRYPTED_SIZE = 352
+ORPHAN_SIZE = 300
 
 SELFTEST_CELLS = [
     ("plain", "size", 256),
@@ -116,6 +125,9 @@ SELFTEST_CELLS = [
     ("attach2", "first", "attach frames=4"),
     ("encrypted", "size", ENCRYPTED_SIZE),
     ("encrypted", "header", HEADER_FRAME_SIZE),
+    ("orphan", "first", "attach frames=3"),
+    ("orphan", "size", ORPHAN_SIZE),
+    ("stale", "first", "attach frames=4"),
 ]
 
 
@@ -369,6 +381,57 @@ def main() -> int:
             return 1
         want(copy.read_bytes() == source.read_bytes(), f"{reader} rewrote the file")
 
+    # Phase 3c: an orphaned `.new` -- what an interrupted `do_reindex` leaves
+    # behind -- is renamed back over the missing file by `Binlog::init`
+    # (Binlog.cpp:197-199) and then goes through the regenerate branch.
+    orphan = {"cpp": WORK / "cpp.orphan.bin", "rs": WORK / "rs.orphan.bin"}
+    out = {}
+    for side, exe in (("cpp", args.cpp), ("rs", args.rs)):
+        source = WORK / f"{side}.plain.bin"
+        (WORK / f"{orphan[side].name}.new").write_bytes(source.read_bytes())
+        orphan[side].unlink(missing_ok=True)
+        rc, lines, err = run(Path(exe), scripts_dir / "attach2.txt", orphan[side], env, "raw")
+        if rc != 0:
+            print(f"FAIL orphan {side}: exit {rc}: {err!r}")
+            return 1
+        out[("orphan", side)] = lines
+    if not compare_lines("orphan narration", masked(out[("orphan", "cpp")]), masked(out[("orphan", "rs")])):
+        return 1
+    orphan_cpp = out[("orphan", "cpp")]
+    if orphan_cpp[:1] != ["attach frames=3"]:
+        want(False, f"orphan does not replay 3 frames: {orphan_cpp[:1]}")
+    orphan_sizes = set()
+    for side in ("cpp", "rs"):
+        data = orphan[side].read_bytes()
+        orphan_sizes.add(len(data))
+        want(len(data) == ORPHAN_SIZE, f"orphan {side} size {len(data)} != {ORPHAN_SIZE}")
+        header = encrypted_header(data)
+        if want(header is not None, f"orphan {side}: the restored file does not start with a -3 header"):
+            want(header["size"] == HEADER_FRAME_SIZE, f"orphan {side}: header frame size {header['size']}")
+            want(header_key_matches(header), f"orphan {side}: key_hash does not match the file's own salt")
+        want(not (WORK / f"{orphan[side].name}.new").exists(), f"orphan {side}: the .new was not consumed")
+        want(dump_size(out[("orphan", side)]) == len(data), f"orphan {side}: dumpfile size disagrees with the file")
+    want(len(orphan_sizes) == 1, f"the orphan regenerations differ in size: {sorted(orphan_sizes)}")
+
+    # Phase 3d (negative): a stale `.new` next to an existing file is ignored;
+    # the restore must never overwrite the main file.
+    stale = {"cpp": WORK / "cpp.stale.bin", "rs": WORK / "rs.stale.bin"}
+    out = {}
+    for side, exe in (("cpp", args.cpp), ("rs", args.rs)):
+        stale[side].write_bytes(plain[side].read_bytes())
+        (WORK / f"{stale[side].name}.new").write_bytes(b"stale-new")
+        rc, lines, err = run(Path(exe), scripts_dir / "attach2.txt", stale[side], env, "raw")
+        if rc != 0:
+            print(f"FAIL stale {side}: exit {rc}: {err!r}")
+            return 1
+        out[("stale", side)] = lines
+    stale_cpp = out[("stale", "cpp")]
+    for side in ("cpp", "rs"):
+        if not compare_lines(f"stale {side} narration", masked(attach2_cpp), masked(out[("stale", side)])):
+            return 1
+        want(stale[side].read_bytes() == plain[side].read_bytes(), f"stale {side} rewrote the main file")
+        want((WORK / f"{stale[side].name}.new").read_bytes() == b"stale-new", f"stale {side} touched the stale .new")
+
     # Phase 4: the wrong key pair.
     for side, exe in (("cpp", args.cpp), ("rs", args.rs)):
         rc, lines, err = run(Path(exe), scripts_dir / "wrong.txt", plain[side], env, "empty")
@@ -403,6 +466,17 @@ def main() -> int:
         return 1
     want(len(floor_enc.read_bytes()) == len(cpp_enc), "the second regeneration changed the size")
 
+    floor_orphan = WORK / "cpp.floor.orphan.bin"
+    (WORK / "cpp.floor.orphan.bin.new").write_bytes((WORK / "cpp.plain.bin").read_bytes())
+    floor_orphan.unlink(missing_ok=True)
+    rc, lines, err = run(Path(args.cpp), scripts_dir / "attach2.txt", floor_orphan, env, "raw")
+    if rc != 0:
+        print(f"FAIL floor orphan: exit {rc}: {err!r}")
+        return 1
+    if not compare_lines("floor orphan narration", masked(orphan_cpp), masked(lines)):
+        return 1
+    want(len(floor_orphan.read_bytes()) == ORPHAN_SIZE, "the second orphan regeneration changed the size")
+
     if args.selftest:
         checks = [
             len(cpp_plain) == 256,
@@ -411,6 +485,9 @@ def main() -> int:
             attach2_cpp[:1] == ["attach frames=4"],
             len(cpp_enc) == ENCRYPTED_SIZE,
             (encrypted_header(cpp_enc) or {}).get("size") == HEADER_FRAME_SIZE,
+            orphan_cpp[:1] == ["attach frames=3"],
+            len(orphan["cpp"].read_bytes()) == ORPHAN_SIZE,
+            stale_cpp[:1] == ["attach frames=4"],
         ]
         for (name, field, expected), passed in zip(SELFTEST_CELLS, checks):
             if not passed:
@@ -420,7 +497,7 @@ def main() -> int:
             print(f"  selftest {len(SELFTEST_CELLS)} cells OK")
 
     elapsed = time.time() - started
-    print(f"PASS cases=3 checks=5 elapsed={elapsed:.2f}s")
+    print(f"PASS cases=4 checks=6 elapsed={elapsed:.2f}s")
     return 0 if ok else 1
 
 

@@ -94,7 +94,14 @@ impl Binlog {
     /// frames the caller replays.
     fn open(path: &str, fresh: bool, key: Option<Vec<u8>>) -> Result<(Binlog, Vec<Frame>), String> {
         if fresh {
+            let _ = std::fs::remove_file(format!("{path}.new"));
             let _ = std::fs::remove_file(path);
+        }
+        // `Binlog::init` restores an interrupted `do_reindex`: when the main
+        // file is missing, the regenerated `.new` takes its place before it is
+        // opened (Binlog.cpp:197-199).
+        if std::fs::metadata(path).is_err() {
+            let _ = std::fs::rename(format!("{path}.new"), path);
         }
         let file = File::options()
             .read(true)
