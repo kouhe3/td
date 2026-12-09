@@ -38,7 +38,9 @@ use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};
 use std::rc::Rc;
 
-use binlog_crypto::{apply_keystream, derive_key, key_hash, Header, SERVICE_AES_CTR_ENCRYPTION};
+use binlog_crypto::{
+    apply_keystream, derive_key, key_hash, secure_bytes, Header, IV_SIZE, SERVICE_AES_CTR_ENCRYPTION,
+};
 use binlog_format::{
     make_event, store_tl_string, take_tl_string, walk_frames, Frame, Processor, FLAG_REWRITE, SERVICE_EMPTY,
 };
@@ -47,6 +49,8 @@ use tqueue::{EventId, RawEvent, StorageCallback, TQueueImpl};
 const VALUE_CAP: usize = 32;
 const BINLOG_EVENT_TYPE: i32 = 2314;
 const QUEUE_EVENT_HEADER: usize = 8 + 4 + 4;
+/// `Binlog::add_event`'s dead-ratio levels (min file size, divisor).
+const REINDEX_LEVELS: [(i64, i64); 4] = [(50000, 5), (100000, 4), (300000, 3), (500000, 2)];
 
 fn hex_all(bytes: &[u8]) -> String {
     if bytes.is_empty() {
@@ -77,6 +81,7 @@ fn parse_i64(text: &str) -> Option<i64> {
 
 /// The minimum of `td::Binlog` that `TQueueBinlog` touches.
 struct Binlog {
+    path: String,
     file: Option<File>,
     buffer: Vec<u8>,
     last_event_id: u64,
@@ -86,6 +91,11 @@ struct Binlog {
     derived: Option<[u8; 32]>,
     /// ciphertext bytes written since the header, i.e. the keystream position
     cipher_offset: usize,
+    /// `fd_size_`: every byte of the current generation, buffered ones included
+    fd_size: usize,
+    /// `processor_`: the live set and the raw size the reindex trigger compares
+    /// against `fd_size_`
+    processor: Processor,
 }
 
 impl Binlog {
@@ -116,55 +126,100 @@ impl Binlog {
             std::fs::read(path).map_err(|error| format!("read {path}: {error}"))?
         };
         let (header, derived, body_start, frames) = decode_file(&bytes, key.as_deref())?;
+        let mut processor = Processor::default();
+        for frame in &frames {
+            if let Err(error) = processor.add(frame.clone()) {
+                println!("replay err={error}");
+            }
+        }
         let mut binlog = Binlog {
+            path: path.to_owned(),
             file: Some(file),
             buffer: Vec::new(),
-            last_event_id: 0,
+            last_event_id: processor.last_event_id,
             key,
             header,
             derived,
             cipher_offset: bytes.len() - body_start,
+            fd_size: bytes.len(),
+            processor,
         };
-        if binlog.header.is_none() {
-            if let Some(key) = binlog.key.clone() {
-                // `Binlog::init` reindexes a file opened with a key: the live
-                // set is re-emitted behind a fresh header through `.new`, with
-                // the ids and flags it was written with. The replayed frames
-                // are still the ones just loaded, so the queue sees the old
-                // live set either way.
-                let mut processor = Processor::default();
-                for frame in &frames {
-                    if let Err(error) = processor.add(frame.clone()) {
-                        println!("replay err={error}");
-                    }
-                }
-                let (header, derived) = Header::generate(&key)?;
-                let mut regenerated = make_event(0, SERVICE_AES_CTR_ENCRYPTION, 0, &header.encode()).raw;
-                let mut body_len = 0usize;
-                for frame in processor.live() {
-                    let mut raw = frame.raw.clone();
-                    apply_keystream(&mut raw, &derived, &header.iv, body_len)?;
-                    regenerated.extend_from_slice(&raw);
-                    body_len += raw.len();
-                }
-                let new_path = format!("{path}.new");
-                binlog.file = None;
-                std::fs::write(&new_path, &regenerated).map_err(|error| format!("write {new_path}: {error}"))?;
-                std::fs::rename(&new_path, path).map_err(|error| format!("rename {new_path}: {error}"))?;
-                let mut file = File::options()
-                    .read(true)
-                    .write(true)
-                    .open(path)
-                    .map_err(|error| format!("reopen {path}: {error}"))?;
-                file.seek(SeekFrom::End(0)).map_err(|error| format!("seek {path}: {error}"))?;
-                binlog.file = Some(file);
-                binlog.header = Some(header);
-                binlog.derived = Some(derived);
-                binlog.cipher_offset = body_len;
-                binlog.last_event_id = processor.last_event_id;
-            }
+        if binlog.header.is_none() && binlog.key.is_some() {
+            // `Binlog::init` reindexes a plaintext file opened with a key:
+            // `aes_ctr_key_salt_` is cleared first, so `do_reindex` makes a
+            // fresh header and re-emits the live set behind it. The replayed
+            // frames are still the ones just loaded, so the queue sees the old
+            // live set either way.
+            binlog.write_generation(true)?;
         }
         Ok((binlog, frames))
+    }
+
+    /// `Binlog::do_reindex`: flush, then regenerate `path` from the live set.
+    /// `fresh_salt` models the `aes_ctr_key_salt_ = string()` that precedes an
+    /// init/`change_key` reindex; an automatic one keeps the salt and draws a
+    /// fresh iv (`reset_encryption`).
+    fn write_generation(&mut self, fresh_salt: bool) -> Result<(), String> {
+        self.close()?;
+        let mut out = Vec::new();
+        let mut header = None;
+        let mut derived = None;
+        if let Some(key) = &self.key {
+            let (new_header, new_derived) = match (&self.header, fresh_salt) {
+                (Some(old), false) => {
+                    let salt = old.salt.clone();
+                    let iv = secure_bytes(IV_SIZE)?;
+                    let value = derive_key(key, &salt);
+                    let hash = key_hash(&value).to_vec();
+                    (Header { salt, iv, hash }, value)
+                }
+                _ => Header::generate(key)?,
+            };
+            out.extend_from_slice(&make_event(0, SERVICE_AES_CTR_ENCRYPTION, 0, &new_header.encode()).raw);
+            header = Some(new_header);
+            derived = Some(new_derived);
+        }
+        let mut body = Vec::with_capacity(self.processor.total_raw);
+        for frame in self.processor.live() {
+            body.extend_from_slice(&frame.raw);
+        }
+        if let (Some(key), Some(found)) = (&derived, &header) {
+            apply_keystream(&mut body, key, &found.iv, 0)?;
+        }
+        let cipher_offset = body.len();
+        out.extend_from_slice(&body);
+        let new_path = format!("{}.new", self.path);
+        std::fs::write(&new_path, &out).map_err(|error| format!("write {new_path}: {error}"))?;
+        let _ = std::fs::remove_file(&self.path);
+        std::fs::rename(&new_path, &self.path).map_err(|error| format!("rename {new_path}: {error}"))?;
+        let mut file = File::options()
+            .read(true)
+            .write(true)
+            .open(&self.path)
+            .map_err(|error| format!("reopen {}: {error}", self.path))?;
+        file.seek(SeekFrom::End(0))
+            .map_err(|error| format!("seek {}: {error}", self.path))?;
+        self.file = Some(file);
+        self.header = header;
+        self.derived = derived;
+        self.cipher_offset = cipher_offset;
+        self.fd_size = out.len();
+        Ok(())
+    }
+
+    /// `Binlog::add_event`'s dead-ratio rule: the file has outgrown its live
+    /// set far enough that regenerating it is worth the write.
+    fn maybe_reindex(&mut self) {
+        let fd_size = self.fd_size as i64;
+        let live = self.processor.total_raw as i64;
+        let reindex = REINDEX_LEVELS
+            .iter()
+            .any(|&(min_size, rate)| fd_size > min_size && fd_size / rate > live);
+        if reindex {
+            if let Err(error) = self.write_generation(false) {
+                println!("reindex err={error}");
+            }
+        }
     }
 
     fn next_event_id(&mut self) -> u64 {
@@ -179,7 +234,12 @@ impl Binlog {
     }
 
     fn add_raw(&mut self, event: Frame) {
+        self.fd_size += event.raw.len();
         self.buffer.extend_from_slice(&event.raw);
+        if let Err(error) = self.processor.add(event) {
+            println!("replay err={error}");
+        }
+        self.maybe_reindex();
     }
 
     fn add(&mut self, event_type: i32, data: &[u8]) -> u64 {

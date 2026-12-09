@@ -46,11 +46,11 @@ salt and iv are fresh per generation -- so four criteria replace them:
   (h) FLOOR on the encrypted side: a second run agrees on size and on the
       narration with the digest masked.
 
-Not covered here: reindex under a key at the queue layer (the corpus is far
-below the 50 KiB threshold) and `TQueue::close(Promise)` (F202). Reopening a
-*plaintext* file with a key is judged by `tqueue_binlog_reopen_diff.py`
-(F686/F687), and the encrypted reindex at the binlog layer by
-`binlog_write_diff.py` (F323/F324).
+Not covered here: `TQueue::close(Promise)` (F202). Reopening a *plaintext*
+file with a key and the orphan `.new` recovery are judged by
+`tqueue_binlog_reopen_diff.py` (F686/F687, F689/F691); the queue-layer
+automatic reindex by `tqueue_binlog_reindex_diff.py` (F692/F693); and the
+encrypted reindex at the binlog layer by `binlog_write_diff.py` (F323/F324).
 """
 
 from __future__ import annotations
