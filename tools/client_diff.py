@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -362,9 +363,46 @@ def main(argv: list[str]) -> int:
         return 1
     print(f"oracle md5={actual}")
 
-    cpp_a, meta_a = capture(CPP, "cpp-a", "cpp", fresh=True)
-    cpp_b, _ = capture(CPP, "cpp-b", "cpp-b", fresh=True)
-    rs, meta_rs = capture(RS, "rs", "rs", fresh=True)
+    # 捕获之间只有「同一 database 的复用」有顺序：cpp-a → cpp-2 → cpp-3，rs → rs-2；
+    # 其余 fresh 捕获互不相关，并行跑；判据与输出顺序不变，只是不再逐次等数据库初始化。
+    def capture_cpp_chain() -> tuple[tuple[list[str], dict], ...]:
+        return (
+            capture(CPP, "cpp-a", "cpp", fresh=True),
+            capture(CPP, "cpp-2", "cpp", fresh=False),
+            capture(CPP, "cpp-3", "cpp", fresh=False),
+        )
+
+    def capture_rs_chain() -> tuple[tuple[list[str], dict], ...]:
+        return (
+            capture(RS, "rs", "rs", fresh=True),
+            capture(RS, "rs-2", "rs", fresh=False),
+        )
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        cpp_chain = pool.submit(capture_cpp_chain)
+        rs_chain = pool.submit(capture_rs_chain)
+        cpp_b_task = pool.submit(capture, CPP, "cpp-b", "cpp-b", fresh=True)
+        cpp_auth_task = pool.submit(capture, CPP, "cpp-auth", "cpp-auth", fresh=True, auth=True)
+        cpp_auth2_task = pool.submit(capture, CPP, "cpp-auth2", "cpp-auth2", fresh=True, auth=True)
+        rs_auth_task = pool.submit(capture, RS, "rs-auth", "rs-auth", fresh=True, auth=True)
+        cpp_legacy_task = pool.submit(
+            capture, CPP, "cpp-legacy", "cpp-legacy", fresh=True, auth=True, legacy=True
+        )
+        rs_legacy_task = pool.submit(
+            capture, RS, "rs-legacy", "rs-legacy", fresh=True, auth=True, legacy=True
+        )
+        cpp_async_task = pool.submit(capture_async, CPP, "cpp-async", "cpp-async")
+        rs_async_task = pool.submit(capture_async, RS, "rs-async", "rs-async")
+        (cpp_a, meta_a), (cpp_2, _), (cpp_3, _) = cpp_chain.result()
+        (rs, meta_rs), (rs_2, _) = rs_chain.result()
+        cpp_b, _ = cpp_b_task.result()
+        cpp_auth, _ = cpp_auth_task.result()
+        cpp_auth2, _ = cpp_auth2_task.result()
+        rs_auth, _ = rs_auth_task.result()
+        cpp_legacy, _ = cpp_legacy_task.result()
+        rs_legacy, _ = rs_legacy_task.result()
+        cpp_async, _ = cpp_async_task.result()
+        rs_async, _ = rs_async_task.result()
 
     print("\n== self-test: 管道不能空转 ==")
     checks = [
@@ -390,9 +428,6 @@ def main(argv: list[str]) -> int:
     print(f"{'PASS' if diff is None else 'FAIL'} cpp vs rs (129 lines)" + ("" if diff is None else f"\n{diff}"))
 
     print("\n== second run: 同一 database_directory，按集合比较（顺序不参与，F078） ==")
-    cpp_2, _ = capture(CPP, "cpp-2", "cpp", fresh=False)
-    cpp_3, _ = capture(CPP, "cpp-3", "cpp", fresh=False)
-    rs_2, _ = capture(RS, "rs-2", "rs", fresh=False)
 
     shapes = [
         ("cpp 第二次运行是 127 行 / 125 个 option", len(cpp_2) == 127 and option_count(cpp_2) == 125, f"cpp {len(cpp_2)}/{option_count(cpp_2)}"),
@@ -420,9 +455,6 @@ def main(argv: list[str]) -> int:
     print(f"{'PASS' if ok else 'FAIL'} second-run mutation detected" + ("" if ok else ": 集合比较器对改过的 option 仍报相同"))
 
     print("\n== auth: 未授权状态机的响应（逐行，142 行 = 129 首启 + 13 响应） ==")
-    cpp_auth, _ = capture(CPP, "cpp-auth", "cpp-auth", fresh=True, auth=True)
-    cpp_auth2, _ = capture(CPP, "cpp-auth2", "cpp-auth2", fresh=True, auth=True)
-    rs_auth, _ = capture(RS, "rs-auth", "rs-auth", fresh=True, auth=True)
 
     ok = len(cpp_auth) == 142 and len(rs_auth) == 142
     if not ok:
@@ -446,8 +478,6 @@ def main(argv: list[str]) -> int:
     print(f"{'PASS' if ok else 'FAIL'} auth mutation detected" + ("" if ok else ": 比较器对一条改过的 response 仍报相同"))
 
     print("\n== legacy: td_json_client_* 的同一条 auth lane（回包不带 @client_id） ==")
-    cpp_legacy, _ = capture(CPP, "cpp-legacy", "cpp-legacy", fresh=True, auth=True, legacy=True)
-    rs_legacy, _ = capture(RS, "rs-legacy", "rs-legacy", fresh=True, auth=True, legacy=True)
 
     has_id_cpp = sum(1 for row in cpp_legacy if "@client_id" in row)
     has_id_rs = sum(1 for row in rs_legacy if "@client_id" in row)
@@ -488,8 +518,6 @@ def main(argv: list[str]) -> int:
     )
 
     print("\n== async: td_send 任意函数（每条请求自己的应答，突发归上一段） ==")
-    cpp_async, _ = capture_async(CPP, "cpp-async", "cpp-async")
-    rs_async, _ = capture_async(RS, "rs-async", "rs-async")
 
     one_row = sum(1 for record in cpp_async if len(record["rows"]) == 1)
     ok = len(cpp_async) == len(ASYNC_REQUESTS) and len(rs_async) == len(ASYNC_REQUESTS) and one_row == len(ASYNC_REQUESTS)

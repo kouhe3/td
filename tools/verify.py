@@ -11,6 +11,8 @@
     默认跑 `--selftest`，`tdjson_diff.py` / `client_diff.py` / `binlog_diff.py` 三个例外
     写在 `DIFF_OVERRIDES` 里）+ `tdjson_fuzz.py` + 七个 `gen_*.py --check`。加一条 lane
     只需新增 `tools/<name>_diff.py`，不用改这个文件；名单以 `--list` 为准。
+    执行上 `build` 先行，其余门禁按 CPU 数并行，并依上次墙钟把重门禁排在队首
+    （缓存在 `.td-build/gate-times.json`）；结果顺序与判据不受影响。
 
 覆盖边界:
     覆盖 `tdjson` C ABI 的 `td_execute` 面（29 个同步 action + 全部 1114 个函数的参数解析，
@@ -32,11 +34,14 @@ import json
 import os
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UCrt = "C:/msys64/ucrt64/bin"
 PYTHON = sys.executable
+TIMES_PATH = ROOT / ".td-build" / "gate-times.json"
 
 # 门禁 = build + `tools/*_diff.py` 自动发现 + fuzz + 七个生成器。
 # 加一条 lane 只需新增 `tools/<name>_diff.py`（默认带 `--selftest`），不用改这个文件。
@@ -113,6 +118,53 @@ def run(name: str, command: list[str]) -> dict:
     }
 
 
+def load_times() -> dict[str, float]:
+    """上一次各门禁的墙钟；只在调度时用，缺失或损坏就当没有。"""
+    try:
+        data = json.loads(TIMES_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {name: float(seconds) for name, seconds in data.items() if isinstance(seconds, (int, float))}
+
+
+def store_times(times: dict[str, float]) -> None:
+    try:
+        TIMES_PATH.write_text(json.dumps(times, indent=1, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def timed_run(gate: tuple[str, list[str]]) -> tuple[dict, float]:
+    name, command = gate
+    started = time.perf_counter()
+    record = run(name, command)
+    return record, time.perf_counter() - started
+
+
+def run_all(gates: list[tuple[str, list[str]]]) -> list[dict]:
+    """`build` 先行（Rust 探针依赖它的产物），其余并行；结果仍按门禁顺序返回。"""
+    records: list[dict] = []
+    rest = gates
+    if gates and gates[0][0] == "build":
+        records.append(run(*gates[0]))
+        rest = gates[1:]
+    jobs = min(len(rest), os.cpu_count() or 1)
+    times = load_times()
+    if jobs <= 1:
+        measured = [timed_run(gate) for gate in rest]
+    else:
+        # 队列是 FIFO：按上次墙钟降序提交，慢门禁才不会排到队尾拖长总墙钟
+        ordered = sorted(rest, key=lambda gate: -times.get(gate[0], 0.0))
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            measured = list(pool.map(timed_run, ordered))
+    by_name = {record["gate"]: record for record, _ in measured}
+    for record, seconds in measured:
+        times[record["gate"]] = round(seconds, 3)
+    store_times(times)
+    records.extend(by_name[name] for name, _ in rest)
+    return records
+
+
 def snapshot_meta() -> dict:
     """快照自证：这批 gate 跑在哪个 commit、哪个 oracle 二进制上。"""
     sys.path.insert(0, str(ROOT / "tools"))
@@ -169,7 +221,7 @@ def main(argv: list[str]) -> int:
             return 2
         wanted = set(only)
         selected = [(name, command) for name, command in GATES if name in wanted]
-    records = [run(name, command) for name, command in selected]
+    records = run_all(selected)
     failures = [record for record in records if record["exit_code"] != 0]
     if "--json" in flags:
         snapshot = snapshot_meta()
