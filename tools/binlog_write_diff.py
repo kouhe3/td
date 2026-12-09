@@ -77,6 +77,11 @@ F330/F331):
     `db_key_used_ == false` on a plaintext file, so `do_reindex()` installs a
     `-3` header and re-encrypts the live set (128 + 76 bytes here). Run 3 finds
     `db_key_used_ == true` and must leave the file byte-for-byte alone.
+  * `reindex_salt` stops the reindex corpus one rewrite short of the trigger,
+    then lets a `--keep` run perform that rewrite on the same file: the
+    automatic reindex keeps the header's key_salt and only draws a fresh iv
+    (`reset_encryption` reuses `aes_ctr_key_salt_`), while `change_key` and the
+    init regenerate start from a cleared salt.
   * replay after a regeneration is NOT line-identical to replay before it, which
     F326 predicted it would be. `do_reindex` re-emits each live frame with the
     bytes it was written with, so a surviving `rewrite` keeps Flags::Rewrite, and
@@ -179,9 +184,11 @@ REINDEX_EVENTS = 199
 REINDEX_REWRITES = 598
 REINDEX_LIVE = REINDEX_EVENTS * (32 + len(REINDEX_PAYLOAD)) + 32 + len(REINDEX_TAIL)
 REINDEX_HEADER = 128  # the type -3 frame a keyed file starts with
+REINDEX_SALT_PRE_SIZE = REINDEX_HEADER + REINDEX_LIVE + (REINDEX_REWRITES - 1) * (32 + len(REINDEX_PAYLOAD))
+REINDEX_SALT_POST_SIZE = REINDEX_HEADER + REINDEX_LIVE
 
 
-def reindex_script() -> list[str]:
+def reindex_script(rewrites: int = REINDEX_REWRITES) -> list[str]:
     """`reindex_plain`/`reindex_enc`: grow a 66908-byte live set past 4 * 66908.
 
     The rewrites cycle over ids 1..199 and never touch the 44-byte tail id, so
@@ -194,7 +201,7 @@ def reindex_script() -> list[str]:
         "reopen",
         "nextid",
     ]
-    for index in range(REINDEX_REWRITES):
+    for index in range(rewrites):
         body.append(f"rewrite {index % REINDEX_EVENTS + 1} 7 {hexed(REINDEX_PAYLOAD)}")
     body += ["close", "reopen", "nextid", "close"]
     return body
@@ -518,6 +525,17 @@ def check_encryption_header(name: str, data: bytes, key: bytes):
         f"key_hash mismatch for key {key!r}: {hmac.new(derived, KEY_CHECK, 'sha256').hexdigest()} != {stored_hash.hex()}",
     )
     return derived.hex() if ok else None
+
+
+def encryption_salt(data: bytes):
+    """The `-3` header's (key_salt, iv), or (None, None)."""
+    size = frame_prefix(data)
+    if size is None or not is_encrypted(data):
+        return None, None
+    payload = data[HEADER_SIZE : size - TAIL_SIZE]
+    salt, offset = tl_string(payload, HEADER_FLAGS_SIZE)
+    iv, offset = tl_string(payload, offset)
+    return salt, iv
 
 
 def script_text(cases) -> str:
@@ -1155,6 +1173,62 @@ def reindex_enc_case(args, env) -> tuple[bool, int]:
     return True, spent
 
 
+def reindex_salt_case(args, env) -> tuple[bool, int]:
+    """§4: the automatic reindex keeps the header salt and draws a fresh iv."""
+    pre_script = WORK / "scripts" / "reindex_salt_pre.txt"
+    pre_script.write_text(case_text(reindex_script(REINDEX_REWRITES - 1)))
+    last_id = (REINDEX_REWRITES - 1) % REINDEX_EVENTS + 1
+    go_script = WORK / "scripts" / "reindex_salt_go.txt"
+    go_script.write_text(case_text([f"rewrite {last_id} 7 {hexed(REINDEX_PAYLOAD)}", "close"]))
+
+    spent = 0
+    results = {}
+    for side, exe in (("oracle", args.cpp), ("rust", args.rs)):
+        out = WORK / ("cpp" if side == "oracle" else "rs") / "reindex_salt.binlog"
+        rc, lines = run(Path(exe), pre_script, out, env, key="raw")
+        if rc != 0:
+            print(f"FAIL reindex_salt {side} pre: exited {rc}")
+            return False, spent
+        pre = out.read_bytes()
+        spent += len(pre)
+        rc, go_lines = run(Path(exe), go_script, out, env, key="raw", keep=True)
+        if rc != 0:
+            print(f"FAIL reindex_salt {side} go: exited {rc}")
+            return False, spent
+        post = out.read_bytes()
+        spent += len(post)
+        results[side] = (lines, pre, go_lines, post)
+
+    for phase, index in (("pre", 0), ("go", 2)):
+        if not compare_lines(f"reindex_salt {phase} narration", results["oracle"][index], results["rust"][index]):
+            return False, spent
+
+    for side in ("oracle", "rust"):
+        _, pre, _, post = results[side]
+        if len(pre) != REINDEX_SALT_PRE_SIZE:
+            print(f"DIFF reindex_salt {side} pre size: {len(pre)} != {REINDEX_SALT_PRE_SIZE}")
+            return False, spent
+        if len(post) != REINDEX_SALT_POST_SIZE:
+            print(f"DIFF reindex_salt {side} post size: {len(post)} != {REINDEX_SALT_POST_SIZE}")
+            return False, spent
+        pre_salt, pre_iv = encryption_salt(pre)
+        post_salt, post_iv = encryption_salt(post)
+        if pre_salt is None or post_salt is None:
+            print(f"DIFF reindex_salt {side}: a file does not start with a -3 header")
+            return False, spent
+        if check_encryption_header(f"reindex_salt {side} pre", pre, DEFAULT_KEY) is None:
+            return False, spent
+        if check_encryption_header(f"reindex_salt {side} post", post, DEFAULT_KEY) is None:
+            return False, spent
+        if pre_salt != post_salt:
+            print(f"DIFF reindex_salt {side}: the reindex changed the salt")
+            return False, spent
+        if pre_iv == post_iv:
+            print(f"DIFF reindex_salt {side}: the reindex reused the iv")
+            return False, spent
+    return True, spent
+
+
 def reopen_key_case(args, env) -> tuple[bool, int]:
     """storage §4: a plaintext file reopened with a key, then idempotently again."""
     write_script = WORK / "scripts" / "reopen_key_write.txt"
@@ -1554,15 +1628,19 @@ def migration_block(args, env) -> tuple[int, int]:
 
 
 def spec4_block(args, env) -> tuple[int, int]:
-    """Both storage §4 items that this lane had never driven."""
+    """The storage §4 items that this lane had never driven."""
     spent = 0
-    for name, case in (("reindex_enc", reindex_enc_case), ("reopen_key", reopen_key_case)):
+    for name, case in (
+        ("reindex_enc", reindex_enc_case),
+        ("reindex_salt", reindex_salt_case),
+        ("reopen_key", reopen_key_case),
+    ):
         ok, bytes_used = case(args, env)
         spent += bytes_used
         if not ok:
             print(f"FAIL {name}: see the DIFF above")
             return -1, 0
-    return 2, spent
+    return 3, spent
 
 
 def main() -> int:

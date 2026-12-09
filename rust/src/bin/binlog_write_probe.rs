@@ -63,8 +63,10 @@
 //!                   flush boundaries, because `AesCtrByteFlow::loop` encrypts
 //!                   whatever is ready and advances the output by the same size
 //!                   (partial blocks included).
-//!   * `change_key` and every reindex regenerate the file: a new header with a
-//!                   fresh salt and iv, then the live frames re-emitted and
+//!   * `change_key` and an init regenerate draw a new salt and iv; the automatic
+//!                   reindex (`add_event`) keeps the header's key_salt and only
+//!                   draws a fresh iv (`reset_encryption` reuses
+//!                   `aes_ctr_key_salt_`), then re-emits the live frames,
 //!                   re-encrypted from keystream offset 0.
 //!   * opening an encrypted file with `DbKey::empty()` is `WrongPassword`
 //!                   (`Binlog::init` fails before reaching the reindex branch), and
@@ -117,7 +119,7 @@ mod binlog_format;
 mod binlog_crypto;
 
 use binlog_crypto::{
-    apply_keystream, derive_key, key_hash, Header, SERVICE_AES_CTR_ENCRYPTION,
+    apply_keystream, derive_key, key_hash, secure_bytes, Header, IV_SIZE, SERVICE_AES_CTR_ENCRYPTION,
 };
 use binlog_format::{
     create_raw, from_hex, store_tl_string, u32_at, u64_at, DEFAULT_KEY, FLAG_REWRITE, HEADER_SIZE,
@@ -438,7 +440,7 @@ impl Writer {
         self.fd_size = bytes.len();
         self.cipher_offset = if self.header.is_some() { bytes.len() - body_start } else { 0 };
         if generate {
-            self.write_generation()?;
+            self.write_generation(true)?;
         }
         Ok(())
     }
@@ -498,7 +500,7 @@ impl Writer {
             .iter()
             .any(|&(min_size, rate)| fd_size > min_size && fd_size / rate > total);
         if reindex {
-            self.write_generation()?;
+            self.write_generation(false)?;
         }
         Ok(())
     }
@@ -506,22 +508,32 @@ impl Writer {
     /// `Binlog::change_key`: swap the key and regenerate the file.
     fn change_key(&mut self, key: Option<Vec<u8>>) -> Result<(), String> {
         self.key = key;
-        self.write_generation()
+        self.write_generation(true)
     }
 
-    /// `Binlog::do_reindex`: flush, then regenerate `path` from the live set with
-    /// a fresh header when a key is in use (this is also the path that installs
-    /// encryption on a plaintext file and drops it again).
-    fn write_generation(&mut self) -> Result<(), String> {
+    /// `Binlog::do_reindex`: flush, then regenerate `path` from the live set.
+    /// `fresh_salt` models the `aes_ctr_key_salt_ = string()` that precedes an
+    /// init/`change_key` reindex; an automatic reindex keeps the salt and only
+    /// draws a fresh iv (`reset_encryption`).
+    fn write_generation(&mut self, fresh_salt: bool) -> Result<(), String> {
         self.flush()?;
         let mut out = Vec::new();
         let mut header = None;
         let mut derived = None;
         if let Some(key) = &self.key {
-            let (fresh, fresh_key) = Header::generate(key)?;
-            out.extend_from_slice(&create_raw(0, SERVICE_AES_CTR_ENCRYPTION, 0, &fresh.encode()));
-            header = Some(fresh);
-            derived = Some(fresh_key);
+            let (new_header, new_derived) = match (&self.header, fresh_salt) {
+                (Some(old), false) => {
+                    let salt = old.salt.clone();
+                    let iv = secure_bytes(IV_SIZE)?;
+                    let value = derive_key(key, &salt);
+                    let hash = key_hash(&value).to_vec();
+                    (Header { salt, iv, hash }, value)
+                }
+                _ => Header::generate(key)?,
+            };
+            out.extend_from_slice(&create_raw(0, SERVICE_AES_CTR_ENCRYPTION, 0, &new_header.encode()));
+            header = Some(new_header);
+            derived = Some(new_derived);
         }
         let mut body = Vec::with_capacity(self.processor.total_raw);
         for event in self.processor.live() {
