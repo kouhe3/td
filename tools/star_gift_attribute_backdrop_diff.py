@@ -54,6 +54,7 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -367,9 +368,21 @@ def field_int(row: str, key: str) -> int:
 
 
 def check_abort_pairs(args, env) -> bool:
-    for spec in CHECK_CASES:
-        cpp_rc, cpp_out, cpp_err = run_check(Path(args.cpp), spec, env)
-        rs_rc, rs_out, rs_err = run_check(Path(args.rs), spec, env)
+    # 每次 abort 都要等系统处理完崩溃现场；四个 pair 的八个探针互不相关，并行跑。
+    tasks = [
+        (index, side, Path(getattr(args, side)), spec)
+        for index, spec in enumerate(CHECK_CASES)
+        for side in ("cpp", "rs")
+    ]
+    with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+        futures = {
+            (index, side): pool.submit(run_check, exe, spec, env)
+            for index, side, exe, spec in tasks
+        }
+        results = {key: future.result() for key, future in futures.items()}
+    for index, spec in enumerate(CHECK_CASES):
+        cpp_rc, cpp_out, cpp_err = results[(index, "cpp")]
+        rs_rc, rs_out, rs_err = results[(index, "rs")]
         if cpp_rc == 0 or rs_rc == 0:
             print(f"DIFF check {spec!r}: oracle rc={cpp_rc} rust rc={rs_rc} (one side survived)")
             return False
